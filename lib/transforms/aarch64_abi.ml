@@ -32,8 +32,11 @@ let insert_callee_saved_assertions callee_saved proc =
         callee_saved
         |> List.map (fun global ->
             let nm = Var.name global and ty = Var.typ global in
+            let nm =
+              String.chop_prefix ~pre:"$" nm |> Option.get_or ~default:nm
+            in
             ( global,
-              ( Lang.Procedure.fresh_var proc ~pure:true ~name:("initial_" ^ nm)
+              ( Lang.Procedure.fresh_var ~pure:true proc ~name:("initial_" ^ nm)
                   ty,
                 Lang.Procedure.fresh_var proc ~name:("local_" ^ nm) ty ) ))
         |> VarMap.of_list
@@ -68,7 +71,7 @@ let insert_callee_saved_assertions callee_saved proc =
                VarMap.to_iter callee_saved_locals
                |> Iter.flat_map_l (fun (global, (initial, local)) ->
                    let global = Lang.Expr.BasilExpr.rvar global in
-                   [ (initial, global); (local, global) ])
+                   [ (initial, global) ])
                |> Iter.to_list
              in
              [ Lang.Stmt.Instr_Assign { al; attrib = Lang.Attrib.empty } ])
