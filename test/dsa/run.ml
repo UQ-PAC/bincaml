@@ -37,6 +37,7 @@ let () =
       let prog =
         Bincaml.Passes.PassManager.(run_transform prog aslp_semantics)
       in
+      let prog = Bincaml.Passes.PassManager.(run_transform prog aarch64_abi) in
       let prog = Bincaml.Passes.PassManager.(run_transform prog sparams) in
       let prog = Bincaml.Passes.PassManager.(run_transform prog sssa) in
       (* let prog = Bincaml.Passes.PassManager.(run_transform prog simp) in *)
