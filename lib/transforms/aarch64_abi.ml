@@ -39,7 +39,12 @@ let insert_callee_saved_assertions callee_saved proc =
         |> VarMap.of_list
       in
       let var_to_callee_local_var v =
-        VarMap.find_opt v callee_saved_locals |> Option.map snd
+        (* TODO: we cannot "localise" the callee-saved variables unless we are
+           able to simultaneously localise it for the actual parameters of
+           called procedures. this would need to be done WITHIN the parameter
+           pass. *)
+        None
+        (* VarMap.find_opt v callee_saved_locals |> Option.map snd *)
       in
 
       (* NOTE: this must happen before inserting the entry/exit copying, so as to not affect those. *)
@@ -73,8 +78,9 @@ let insert_callee_saved_assertions callee_saved proc =
         Lang.Procedure.fresh_block ~name:"%callee_saved_registers_exit" proc
           ~stmts:
             (VarMap.to_iter callee_saved_locals
-            |> Iter.map (fun (_, (initial, local)) ->
-                Lang.Expr.BasilExpr.(binexp ~op:`EQ (rvar initial) (rvar local)))
+            |> Iter.map (fun (glob, (initial, local)) ->
+                (* TODO: use local in assertion once actual parameters issue is fixed. *)
+                Lang.Expr.BasilExpr.(binexp ~op:`EQ (rvar initial) (rvar glob)))
             |> Iter.map (fun body ->
                 Lang.Stmt.Instr_Assert { body; attrib = Lang.Attrib.empty })
             |> Iter.to_list)
@@ -105,8 +111,9 @@ let transform_procedure proc =
      instead, we should just re-run the modset inference and it should pick it up.
 
      This is not possible ATM because the spec_modsets transform is whole-program. *)
-  Lang.Procedure.set_specification proc { spec with modifies_globs }
-  |> insert_callee_saved_assertions callee_saved
+  match Lang.Procedure.graph proc with
+  | None -> Lang.Procedure.set_specification proc { spec with modifies_globs }
+  | Some _ -> insert_callee_saved_assertions callee_saved proc
 
 let transform_program prog =
   prog |> Lang.Program.map_procedures (Fun.const transform_procedure)
