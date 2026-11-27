@@ -701,6 +701,97 @@ module HashExprFix = struct
   let unfix i = match Fix.HashCons.data i with E i -> i
 end
 
+(* expr with a union find on top of the hash cons *)
+module EggExprFix (Value : HASH_TYPE) = struct
+  open BasilExpr
+  include AllOps
+
+  type const = Value.t [@@deriving eq, ord]
+
+  let hash_const = Value.hash
+
+  module Var = struct
+    type t = Var.t UnionFind.elem
+
+    module Mem = Fix.Memoize.ForHashedType (Var)
+
+    let create : Var.t -> t = Mem.memoize (fun (v : Var.t) -> UnionFind.make v)
+    let equal : t -> t -> bool = UnionFind.eq
+    let show : t -> string = UnionFind.get %> Var.show
+
+    let compare (a : t) (b : t) =
+      (a, b) |> Pair.map_same UnionFind.get |> uncurry Var.compare
+
+    let hash (v : t) = UnionFind.get v |> Var.hash
+  end
+
+  type nonrec 'e abstract_expr = 'e abstract_expr
+  type var = Var.t
+  type 'a cell = 'a Fix.HashCons.cell UnionFind.elem
+  type 'a inner_cell = 'a Fix.HashCons.cell
+
+  let equal_inner_cell _ a b = Fix.HashCons.equal a b
+  let compare_inner_cell _ a b = Fix.HashCons.compare a b
+  let equal_cell _ a b = UnionFind.eq a b
+
+  let compare_cell _ a b =
+    Fix.HashCons.compare (UnionFind.get a) (UnionFind.get b)
+
+  type t = expr_node_v cell
+  and inner = expr_node_v inner_cell
+
+  and expr_node_v =
+    | E of (const, Var.t, unary, binary, intrin, Types.t, t) AbstractExpr.t
+  [@@deriving eq, ord]
+
+  let hash_t (e : t) = UnionFind.get e |> Fix.HashCons.hash
+
+  let equal_t (i : t) (j : t) =
+    Fix.HashCons.equal (UnionFind.get i) (UnionFind.get j)
+
+  module EggExpr = struct
+    type t = expr_node_v
+
+    let hash (e : t) : int =
+      match e with
+      | E e ->
+          let e = AbstractExpr.drop_attrib e in
+          let h = Hash.poly in
+          AbstractExpr.hash h Var.hash h h h h hash_t e
+
+    let equal (i : t) (j : t) : bool =
+      match (i, j) with
+      | E i', E j' ->
+          AbstractExpr.equal equal_const Var.equal equal_unary equal_binary
+            equal_intrin Types.equal equal_t
+            (AbstractExpr.drop_attrib i')
+            (AbstractExpr.drop_attrib j')
+  end
+
+  module HashExpr = struct
+    type t = inner
+
+    let hash (i : t) : int = Fix.HashCons.hash i
+    let equal (i : t) (j : t) : bool = Fix.HashCons.equal i j
+  end
+
+  type typ = Types.t
+
+  let top_typ = Types.Top
+
+  module H = Fix.HashCons.ForHashedType (EggExpr)
+  module EMemo = Fix.Memoize.ForHashedType (HashExpr)
+
+  let fix_impl = EMemo.memoize (fun (v : HashExpr.t) -> UnionFind.make v)
+
+  let fix e =
+    let fix_h i = H.make (E i) in
+    fix_impl (fix_h e)
+
+  let unfix (i : t) = match UnionFind.get i |> Fix.HashCons.data with E i -> i
+  let union (a : t) (b : t) = UnionFind.union a b
+end
+
 module ExprHashCons = struct
   include HashExprFix
   include Make (HashExprFix)
