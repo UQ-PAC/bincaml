@@ -490,11 +490,11 @@ module BasilExpr = struct
         when Types.equal (type_of v) (type_of (orig e)) ->
           log_rw visit ~__LINE__ ~__FILE__ (fix e) v
       | SomeInfo { v; __LINE__; __FILE__ } ->
-          failwith
-          @@ Printf.sprintf
-               "improper rewrite type: attempt to rewrite %s into %s"
-               (to_string (orig e))
-               (to_string v)
+          Logs.warn (fun m ->
+              m "improper rewrite type: attempt to rewrite %s into %s"
+                (to_string (orig e))
+                (to_string v));
+          log_rw visit ~__LINE__ ~__FILE__ (fix e) v
       | Keep -> orig e
     in
     cata rw_alg expr
