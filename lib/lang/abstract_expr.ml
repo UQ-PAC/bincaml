@@ -109,6 +109,18 @@ module AbstractExpr = struct
   let id a b = a
   let fold f b o = fold id id id id id id f b o
 
+  let map_all ~map_const ~map_var ~map_unary ~map_bin ~map_intrin ~map_typ
+      ~map_e e =
+    map map_const map_var map_unary map_bin map_intrin map_typ map_e e
+
+  let map_const f e =
+    let id a = a in
+    map f id id id id id id e
+
+  let map_var f e =
+    let id a = a in
+    map id f id id id id id e
+
   let map f e =
     let id a = a in
     map id id id id id id f e
@@ -239,9 +251,7 @@ module Make (O : Fix) = struct
 
   (**helpers*)
 
-  open struct
-    module VarSet = Set.Make (Var)
-  end
+  module VarSet = Set.Make (Var)
 
   (** get free vars of exprs *)
   let free_vars (e : t) =
@@ -300,6 +310,37 @@ module type ExprType = sig
     Bincaml_util.Recursionscheme.Recurseable
       with type 'a O.expr =
         (const, var, unary, binary, intrin, typ, 'a) AbstractExpr.t
+
+  module Constructors : sig
+    val rvar : ?attrib:Attrib.attrib_map -> ?typ:typ -> var -> t
+    val const : ?attrib:Attrib.attrib_map -> ?typ:typ -> const -> t
+
+    val binexp :
+      ?attrib:Attrib.attrib_map -> ?typ:typ -> op:binary -> t -> t -> t
+
+    val unexp : ?attrib:Attrib.attrib_map -> ?typ:typ -> op:unary -> t -> t
+    val fapply : ?attrib:Attrib.attrib_map -> ?typ:typ -> t -> t list -> t
+
+    val lambda :
+      ?attrib:Attrib.attrib_map ->
+      ?triggers:t list list ->
+      ?typ:typ ->
+      op:Spec.lambda ->
+      var list ->
+      t ->
+      t
+
+    val letexp :
+      ?attrib:Attrib.attrib_map -> ?typ:typ -> (var * t) list -> t -> t
+
+    val applyintrin :
+      ?attrib:Attrib.attrib_map -> ?typ:typ -> op:intrin -> t list -> t
+
+    val apply_fun :
+      ?attrib:Attrib.attrib_map -> ?typ:typ -> func:t -> t list -> t
+
+    val attrib : t -> Attrib.attrib_map
+  end
 
   val type_alg : typ O.expr -> typ
 end

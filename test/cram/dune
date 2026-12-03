@@ -34,6 +34,9 @@
   ssa-multi-deps.il
   ../../examples/memory/malloc_free.il
   ../../examples/memory/malloc_free_various.il
+  ../../examples/cntlm-output.il
+  ../../examples/sqrt.il
+  ../../examples/conds.il
   memassign.il
   ptrrec1.il
   ../../examples/gtirb/binsearch_sqrt.gtirb
