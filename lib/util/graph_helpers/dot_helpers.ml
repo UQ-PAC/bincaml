@@ -25,9 +25,7 @@ module type DotSig = sig
 
   type t
 
-  module V : sig
-    type t
-  end
+  module V : Graph.Sig.ANY_TYPE
 
   module E : sig
     type t
