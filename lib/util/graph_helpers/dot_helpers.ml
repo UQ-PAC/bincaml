@@ -176,11 +176,16 @@ struct
     let verts = Iter.persistent (Fun.flip Dot.iter_vertex g)
     and edges = Iter.persistent (Fun.flip Dot.iter_edges_e g) in
 
-    let precompute_for vals f =
-      let precomputed =
-        vals |> Iter.map (CCPair.dup_map f) |> Iter.to_hashtbl
-      in
-      Hashtbl.find precomputed
+    let precompute_for (type a) vals f =
+      let module HashtblPhysical = Hashtbl.Make (struct
+        type t = a
+
+        let equal = CCEqual.physical
+        let hash = Hashtbl.hash
+      end) in
+      let precomputed = HashtblPhysical.create 3 in
+      Iter.iter (fun k -> HashtblPhysical.replace precomputed k (f k)) vals;
+      HashtblPhysical.find precomputed
     in
 
     (module struct
