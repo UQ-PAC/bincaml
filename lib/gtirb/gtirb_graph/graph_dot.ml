@@ -1,7 +1,5 @@
 (** Pretty-printing of the graph to Dot format. *)
 
-open Graph.Graphviz.DotAttributes
-
 let sanitise =
   String.map (function
     | c when CCChar.is_letter_ascii c || CCChar.is_digit_ascii c -> c
@@ -101,11 +99,8 @@ include Graph.Graphviz.Dot (struct
       |> Option.map (Graph_query.self_data g)
     with
     | Some (Symbol_data { name }) ->
-        Some
-          {
-            sg_name = sanitise name;
-            sg_attributes = [ `Label name; `Fontsize 16 ];
-            sg_parent = None;
-          }
+        let sg_name = sanitise name and sg_parent = None in
+        let sg_attributes = [ `Label name; `Fontsize 16 ] in
+        Some { Graph.Graphviz.DotAttributes.sg_name; sg_attributes; sg_parent }
     | _ | (exception _) -> None
 end)
