@@ -20,6 +20,7 @@
   zint
   smt
   reverse_graph
+  graph_helpers
   logger
   labelled_unionfind
   recursionscheme)
