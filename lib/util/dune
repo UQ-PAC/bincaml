@@ -1,29 +1,8 @@
-; (include_subdirs qualified)
+(include_subdirs qualified)
 
 (library
  (public_name bincaml.util)
  (name bincaml_util)
- (modules
-  indexed_list
-  page_table
-  worklist
-  fixed_width_arith
-  mtypes
-  common
-  extras
-  unicode
-  var
-  errors
-  ID
-  types
-  bitvec
-  zint
-  smt
-  reverse_graph
-  graph_helpers
-  logger
-  labelled_unionfind
-  recursionscheme)
  (libraries
   fmt
   intPQueue

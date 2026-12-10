@@ -1,6 +1,6 @@
 (** Pretty-printing of the graph to Dot format. *)
 
-open Bincaml_util.Graph_helpers
+open Bincaml_util.Graph_helpers.Dot_helpers
 
 include Graph.Graphviz.Dot (struct
   include DotGraphWithSelf (struct
