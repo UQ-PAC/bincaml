@@ -1,3 +1,5 @@
+open CCFun.Infix
+
 let sanitise =
   String.map (function
     | c when CCChar.is_letter_ascii c || CCChar.is_digit_ascii c -> c
@@ -77,44 +79,95 @@ struct
   let edge_attributes (x, _) = G.edge_attributes x
 end
 
-(** Modifies the given {!DotSig} so that it is a subgraph of the given [parent]
-    graph. *)
-let make_subgraph_of (type t) ~(parent : Graph.Graphviz.DotAttributes.subgraph)
-    (dot : (module DotSig with type t = t)) : (module DotSig with type t = t) =
-  (module struct
-    include (val dot)
+module DotGraphCombinators (DOT : sig
+  type t
+  type v
+  type e
+end) =
+struct
+  module type DotSig' =
+    DotSig with type t = DOT.t and type V.t = DOT.v and type E.t = DOT.e
 
-    let get_subgraph gr =
-      Some
-        (match get_subgraph gr with
-        | None -> parent
-        | Some ({ sg_parent = None } as sg) ->
-            { sg with sg_parent = Some parent.sg_name }
-        | Some sg -> sg)
-  end)
+  (** Modifies the given {!DotSig} so that it is a subgraph of the given
+      [parent] graph. *)
+  let make_subgraph_of ~(parent : Graph.Graphviz.DotAttributes.subgraph)
+      (dot : (module DotSig')) : (module DotSig') =
+    (module struct
+      include (val dot)
 
-(** Combines the given list of {!DotSig} into one single {!DotSig}.
+      let get_subgraph gr =
+        Some
+          (match get_subgraph gr with
+          | None -> parent
+          | Some ({ sg_parent = None } as sg) ->
+              { sg with sg_parent = Some parent.sg_name }
+          | Some sg -> sg)
+    end)
 
-    The vertices/edges of each {!DotSig} are kept totally disconnected from any
-    other {!DotSig}'s vertices/edges. *)
-let union_dot_graphs (type t1 t2) (dot1 : (module DotSig with type t = t1))
-    (dot2 : (module DotSig with type t = t2)) :
-    (module DotSig with type t = Either.t) =
-  let module Dot1 = (val dot1) in
-  let module Dot2 = (val dot2) in
-  (module struct
-    type nonrec t = t list
+  (** Combines the given list of {!DotSig} into one single {!DotSig}.
 
-    module V = struct
-      type t = (Dot1.V.t, Dot2.V.t) Either.t
-    end
+      The vertices/edges of each {!DotSig} are kept totally disconnected from
+      any other {!DotSig}'s vertices/edges. *)
+  let union (dots : (module DotSig') list) :
+      (module DotSig with type t = DOT.t list) =
+    (module struct
+      type t = DOT.t list
 
-    module E = struct
-      type t = (Dot1.E.t, Dot2.E.t) Either.t
+      module V = struct
+        type t = int * DOT.v
+      end
 
-      let src = Either.map ~left:Dot1.E.src ~right:Dot2.E.src
-      let dst = Either.map ~left:Dot1.E.dst ~right:Dot2.E.dst
-    end
+      module E = struct
+        type t = int * DOT.e
 
-    let iter_vertex
-  end)
+        let src (i, e) =
+          let module X = (val List.nth dots i) in
+          (i, X.E.src e)
+
+        let dst (i, e) =
+          let module X = (val List.nth dots i) in
+          (i, X.E.dst e)
+      end
+
+      let iter_vertex k =
+        List.iteri (fun i ->
+            let module X = (val List.nth dots i) in
+            X.iter_vertex (fun v -> k (i, v)))
+
+      let iter_edges_e k =
+        List.iteri (fun i ->
+            let module X = (val List.nth dots i) in
+            X.iter_edges_e (fun e -> k (i, e)))
+
+      let graph_attributes =
+        CCList.flat_map_i (fun i ->
+            let module X = (val List.nth dots i) in
+            X.graph_attributes)
+
+      let default_vertex_attributes =
+        CCList.flat_map_i (fun i ->
+            let module X = (val List.nth dots i) in
+            X.default_vertex_attributes)
+
+      let default_edge_attributes =
+        CCList.flat_map_i (fun i ->
+            let module X = (val List.nth dots i) in
+            X.default_edge_attributes)
+
+      let vertex_name (i, v) =
+        let module X = (val List.nth dots i) in
+        X.vertex_name v
+
+      let vertex_attributes (i, v) =
+        let module X = (val List.nth dots i) in
+        X.vertex_attributes v
+
+      let edge_attributes (i, e) =
+        let module X = (val List.nth dots i) in
+        X.edge_attributes e
+
+      let get_subgraph (i, v) =
+        let module X = (val List.nth dots i) in
+        X.get_subgraph v
+    end)
+end
