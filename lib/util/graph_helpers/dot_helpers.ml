@@ -81,12 +81,15 @@ end
 
 module DotGraphCombinators (DOT : sig
   type t
-  type v
-  type e
+
+  module V : Graph.Sig.ANY_TYPE
+  module E : Graph.Sig.ANY_TYPE
 end) =
 struct
   module type DotSig' =
-    DotSig with type t = DOT.t and type V.t = DOT.v and type E.t = DOT.e
+    DotSig with type t = DOT.t and type V.t = DOT.V.t and type E.t = DOT.E.t
+
+  include DOT
 
   (** Modifies the given {!DotSig} so that it is a subgraph of the given
       [parent] graph. *)
@@ -109,7 +112,7 @@ struct
       The vertices/edges of each {!DotSig} are kept totally disconnected from
       any other {!DotSig}'s vertices/edges. *)
   let union (dots : (module DotSig') list) :
-    (module DotSig with type t = DOT.t list) =
+      (module DotSig with type t = DOT.t list) =
     (* Extracts a value from the [i]-th packed module. *)
     let nth i f =
       let module X = (val List.nth dots i) in
@@ -120,11 +123,11 @@ struct
       type t = DOT.t list
 
       module V = struct
-        type t = int * DOT.v
+        type t = int * DOT.V.t
       end
 
       module E = struct
-        type t = int * DOT.e
+        type t = int * DOT.E.t
 
         let src (i, e) = (i, nth i (fun (module X) -> X.E.src) e)
         let dst (i, e) = (i, nth i (fun (module X) -> X.E.dst) e)

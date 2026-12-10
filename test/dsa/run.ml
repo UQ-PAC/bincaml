@@ -1,3 +1,5 @@
+open Bincaml_util.Common
+
 let usage_msg = "dsa.exe <IL_FILE>"
 let input_files = ref []
 let keep_procs = ref [ "@main" ]
@@ -42,12 +44,8 @@ let () =
       (* let prog = Bincaml.Passes.PassManager.(run_transform prog simp) in *)
       if !dump_il then Lang.Program.pretty_to_chan stdout prog
       else begin
-        let dsgraph = Analysis.Dsa.dsa prog in
-        let _, g =
-          Bincaml_util.Common.IDMap.find
-            (Lang.Program.get_id_by_name !graph_proc prog)
-            dsgraph
-        in
-        print_endline @@ Analysis.Dsa.Dot.dot_string g
+        let result = Analysis.Dsa.dsa prog in
+        let dsgraphs = IDMap.map snd result in
+        print_endline @@ Analysis.Dsa.Dot.dot_string_of_many dsgraphs
       end
   | _ -> invalid_arg "requires exactly one filename argument"

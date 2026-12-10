@@ -120,29 +120,38 @@ end
 
 include Graph.Graphviz.Dot (Dsgraph_ocamlgraph_dot)
 
+open struct
+  let string_of_fprintf fprintf x =
+    let b = Buffer.create 10 in
+    let fmt = Format.formatter_of_buffer b in
+    Format.pp_set_margin fmt Format.pp_infinity;
+    fprintf fmt x;
+    Format.pp_print_flush fmt ();
+    Buffer.to_bytes b |> Bytes.unsafe_to_string
+end
+
 (** Renders DOT for the {!DSGraph.t} of {b one} procedure. *)
-let dot_string g =
-  let b = Buffer.create 10 in
-  let fmt = Format.formatter_of_buffer b in
-  Format.pp_set_margin fmt Format.pp_infinity;
-  fprint_graph fmt g;
-  Format.pp_print_flush fmt ();
-  Buffer.to_bytes b |> Bytes.unsafe_to_string
+let dot_string = string_of_fprintf fprint_graph
 
 (** Renders DOT for the {!DSGraph.t} of multiple procedures, labelling them with
     the procedure name. *)
 let dot_string_of_many (gs : DSGraph.t IDMap.t) =
-  match IDMap.min_binding_opt gs with
-  | None -> ""
-  | Some (first_proc_id, _) ->
-      let curr_proc_id = ref first_proc_id in
-      let module Labelled_dsgraph_dot = struct
-        include Dsgraph_ocamlgraph_dot
-
-        let get_subgraph _ =
-          let sg_name = ID.name !curr_proc_id and sg_parent = None in
-          let sg_attributes = [ `Label sg_name; `Fontsize 16 ] in
-          Some
-            { Graph.Graphviz.DotAttributes.sg_name; sg_attributes; sg_parent }
-      end in
-      "a"
+  let module DotGraphCombinators =
+    Dot_helpers.DotGraphCombinators (Dsgraph_ocamlgraph_dot)
+  in
+  let module Dsgraph_of_many =
+    (val IDMap.keys gs
+         |> Iter.map (fun proc_id ->
+             let open Graph.Graphviz.DotAttributes in
+             let label = ID.name proc_id in
+             let sg_name = Dot_helpers.sanitise label
+             and sg_attributes = [ `Label label; `Fontsize 24 ] in
+             { sg_name; sg_attributes; sg_parent = None })
+         |> Iter.map (fun parent ->
+             DotGraphCombinators.make_subgraph_of ~parent
+               (module Dsgraph_ocamlgraph_dot))
+         |> Iter.to_list |> DotGraphCombinators.union)
+  in
+  let module Dot_dsgraph_of_many = Graph.Graphviz.Dot (Dsgraph_of_many) in
+  string_of_fprintf Dot_dsgraph_of_many.fprint_graph
+    (List.of_iter (IDMap.values gs))
