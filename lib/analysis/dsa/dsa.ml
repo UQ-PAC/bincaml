@@ -428,7 +428,7 @@ let dsa (p : Program.t) : dsa_result =
     The phase graphs are returned as a function which outputs the combined
     graph. *)
 let dsa_with_phase_dots (p : Program.t) :
-    dsa_result * (Format.formatter -> unit) =
+    dsa_result * (Format.formatter -> unit -> unit) =
   let show_phase = [%derive.show: [ `Local | `BU | `TD ]] in
   let all_graphs = Queue.create () in
 
@@ -450,7 +450,7 @@ let dsa_with_phase_dots (p : Program.t) :
       Effect.Deep.continue k ()
   in
   ( result,
-    fun fmt ->
+    fun fmt () ->
       let all_graphs =
         all_graphs |> Iter.of_queue |> Iter.flat_map_l Fun.id |> Iter.to_list
       in

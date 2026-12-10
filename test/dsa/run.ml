@@ -44,8 +44,10 @@ let () =
       (* let prog = Bincaml.Passes.PassManager.(run_transform prog simp) in *)
       if !dump_il then Lang.Program.pretty_to_chan stdout prog
       else begin
-        let result = Analysis.Dsa.dsa prog in
-        let dsgraphs = IDMap.map snd result in
-        print_endline @@ Analysis.Dsa.Dot.dot_string_of_many dsgraphs
+        let _, fprint_dots = Analysis.Dsa.dsa_with_phase_dots prog in
+
+        Format.pp_set_margin Format.stdout Format.pp_infinity;
+        fprint_dots Format.stdout ();
+        Format.pp_print_flush Format.stdout ()
       end
   | _ -> invalid_arg "requires exactly one filename argument"
