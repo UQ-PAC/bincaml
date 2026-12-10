@@ -89,21 +89,20 @@ struct
 end
 
 module DotGraphCombinators (DOT : sig
-  type t
-
   module V : Graph.Sig.ANY_TYPE
   module E : Graph.Sig.ANY_TYPE
 end) =
 struct
-  module type DotSig' =
-    DotSig with type t = DOT.t and type V.t = DOT.V.t and type E.t = DOT.E.t
+  module type DotSig' = DotSig with type V.t = DOT.V.t and type E.t = DOT.E.t
 
   include DOT
 
   (** Modifies the given {!DotSig} so that it produces a subgraph of the given
       [parent] graph. *)
-  let make_subgraph_of ~(parent : Graph.Graphviz.DotAttributes.subgraph)
-      (dot : (module DotSig')) : (module DotSig') =
+  let make_subgraph_of (type t)
+      ~(parent : Graph.Graphviz.DotAttributes.subgraph)
+      (dot : (module DotSig' with type t = t)) :
+      (module DotSig' with type t = t) =
     (module struct
       include (val dot)
 
@@ -120,16 +119,16 @@ struct
 
       The vertices/edges of each {!DotSig} are kept totally disconnected from
       any other {!DotSig}'s vertices/edges. *)
-  let union (dots : (module DotSig') list) :
-      (module DotSig with type t = DOT.t list) =
+  let union (type t) (dots : (module DotSig' with type t = t) list) :
+      (module DotSig with type t = t list) =
     (* Extracts a value from the [i]-th packed module. *)
     let nth i f =
       let module X = (val List.nth dots i) in
-      f (module X : DotSig')
+      f (module X : DotSig' with type t = t)
     in
 
     (module struct
-      type t = DOT.t list
+      type nonrec t = t list
 
       module V = struct
         type t = int * DOT.V.t
@@ -169,5 +168,38 @@ struct
 
       let edge_attributes (i, e) = nth i (fun (module X) -> X.edge_attributes) e
       let get_subgraph (i, v) = nth i (fun (module X) -> X.get_subgraph) v
+    end)
+
+  let persistent (type t) (dot : (module DotSig' with type t = t)) (g : t) :
+      (module DotSig' with type t = unit) =
+    let module Dot = (val dot) in
+    let verts = Iter.persistent (Fun.flip Dot.iter_vertex g)
+    and edges = Iter.persistent (Fun.flip Dot.iter_edges_e g) in
+
+    let precompute_for vals f =
+      let precomputed =
+        vals |> Iter.map (CCPair.dup_map f) |> Iter.to_hashtbl
+      in
+      Hashtbl.find precomputed
+    in
+
+    (module struct
+      type t = unit
+
+      module V = Dot.V
+      module E = Dot.E
+
+      let iter_vertex k () = verts k
+      let iter_edges_e k () = edges k
+      let graph_attributes = Fun.const (Dot.graph_attributes g)
+
+      let default_vertex_attributes =
+        Fun.const (Dot.default_vertex_attributes g)
+
+      let default_edge_attributes = Fun.const (Dot.default_edge_attributes g)
+      let vertex_name = precompute_for verts Dot.vertex_name
+      let vertex_attributes = precompute_for verts Dot.vertex_attributes
+      let edge_attributes = precompute_for edges Dot.edge_attributes
+      let get_subgraph = precompute_for verts Dot.get_subgraph
     end)
 end
