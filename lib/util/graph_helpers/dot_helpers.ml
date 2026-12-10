@@ -181,7 +181,7 @@ struct
         type t = a
 
         let equal = CCEqual.physical
-        let hash = Hashtbl.hash
+        let hash _ = 0
       end) in
       let precomputed = HashtblPhysical.create 3 in
       Iter.iter (fun k -> HashtblPhysical.replace precomputed k (f k)) vals;
