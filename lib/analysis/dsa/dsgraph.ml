@@ -551,3 +551,34 @@ let sym_bases_in_nodes (g : t) =
   g.node_map |> SBMap.to_iter
   |> Iter.map (fun (sb, node) -> (node_id node, [ sb ]))
   |> IDMap.of_iter_with ~f:(Fun.const List.append)
+
+(** {1 Printing and inspecting cells} *)
+
+(** Returns the [(node_idx, cell_idx)] of the given DSA cell. The cell index is
+    used to reference the field number in the DOT graph. *)
+let indices_of_cell (cell : cell) =
+  let cell = find_cell cell in
+  let parent_node = node_of cell in
+  let node_index = ID.index (node_id parent_node)
+  and cell_index =
+    cells parent_node |> List.map find_cell
+    |> List.find_index (CCEqual.physical cell)
+    |> Option.get_exn_or "cell not in its own parent?!"
+  in
+  (node_index, cell_index)
+
+let show_cell_interval (cell : cell) =
+  let interval = offsets cell in
+  let wd =
+    match interval with
+    | Interval (lo, hi) -> Z.(to_string (hi - lo + ~$1))
+    | _ -> "?"
+  in
+  Printf.sprintf "%s:%sB" (Interval.show interval) wd
+
+(** Shows a minimal node header ({i without} symbolic bases or contained cell
+    intervals). *)
+let show_node (node : node) =
+  Printf.sprintf "node%d %s"
+    (ID.index (node_id node))
+    (Node_flags.show (flags node))
