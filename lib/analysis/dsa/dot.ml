@@ -113,17 +113,17 @@ open struct
   module Dsgraph_combinators =
     Dot_helpers.DotGraphCombinators (Dsgraph_ocamlgraph_dot)
 
-  let string_of_fprintf fprintf x =
+  let string_of_fprint fprint x =
     let b = Buffer.create 10 in
     let fmt = Format.formatter_of_buffer b in
     Format.pp_set_margin fmt Format.pp_infinity;
-    fprintf fmt x;
+    fprint fmt x;
     Format.pp_print_flush fmt ();
     Buffer.to_bytes b |> Bytes.unsafe_to_string
 end
 
 (** Renders DOT for the {!DSGraph.t} of {b one} procedure. *)
-let dot_string = string_of_fprintf fprint_graph
+let dot_string = string_of_fprint fprint_graph
 
 (** Renders DOT for the {!DSGraph.t} of multiple procedures, labelling them with
     the procedure name. *)
@@ -142,5 +142,5 @@ let dot_string_of_many (gs : DSGraph.t IDMap.t) =
          |> Iter.to_list |> Dsgraph_combinators.union)
   in
   let module Dot_dsgraph_of_many = Graph.Graphviz.Dot (Dsgraph_of_many) in
-  string_of_fprintf Dot_dsgraph_of_many.fprint_graph
+  string_of_fprint Dot_dsgraph_of_many.fprint_graph
     (List.of_iter (IDMap.values gs))
