@@ -6,17 +6,6 @@ end
 open Bincaml_util.Common
 open Bincaml_util.Graph_helpers
 
-(** {1 Helper functions} *)
-
-let sanitise =
-  String.map (function
-    | '-' -> 'm'
-    | c when CCChar.is_letter_ascii c || CCChar.is_digit_ascii c -> c
-    | _ -> '_')
-
-let quote = Printf.sprintf {|%S|}
-let escape = String.escaped
-
 (** {1 Ocamlgraph-compatible representation of DSGraph} *)
 
 module Dsgraph_ocamlgraph = struct
@@ -120,10 +109,38 @@ end
 
 include Graph.Graphviz.Dot (Dsgraph_ocamlgraph_dot)
 
-let dot_string g =
-  let b = Buffer.create 10 in
-  let fmt = Format.formatter_of_buffer b in
-  Format.pp_set_margin fmt Format.pp_infinity;
-  fprint_graph fmt g;
-  Format.pp_print_flush fmt ();
-  Buffer.to_bytes b |> Bytes.unsafe_to_string
+open struct
+  module Dsgraph_combinators =
+    Dot_helpers.DotGraphCombinators (Dsgraph_ocamlgraph_dot)
+
+  let string_of_fprint fprint x =
+    let b = Buffer.create 10 in
+    let fmt = Format.formatter_of_buffer b in
+    Format.pp_set_margin fmt Format.pp_infinity;
+    fprint fmt x;
+    Format.pp_print_flush fmt ();
+    Buffer.to_bytes b |> Bytes.unsafe_to_string
+end
+
+(** Renders DOT for the {!DSGraph.t} of {b one} procedure. *)
+let dot_string = string_of_fprint fprint_graph
+
+(** Renders DOT for the {!DSGraph.t} of multiple procedures, labelling them with
+    the procedure name. *)
+let dot_string_of_many (gs : DSGraph.t IDMap.t) =
+  let module Dsgraph_of_many =
+    (val IDMap.keys gs
+         |> Iter.map (fun proc_id ->
+             let open Graph.Graphviz.DotAttributes in
+             let label = ID.name proc_id in
+             let sg_name = Dot_helpers.sanitise label
+             and sg_attributes = [ `Label label; `Fontsize 24 ] in
+             { sg_name; sg_attributes; sg_parent = None })
+         |> Iter.map (fun parent ->
+             Dsgraph_combinators.make_subgraph_of ~parent
+               (module Dsgraph_ocamlgraph_dot))
+         |> Iter.to_list |> Dsgraph_combinators.union)
+  in
+  let module Dot_dsgraph_of_many = Graph.Graphviz.Dot (Dsgraph_of_many) in
+  string_of_fprint Dot_dsgraph_of_many.fprint_graph
+    (List.of_iter (IDMap.values gs))

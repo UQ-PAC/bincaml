@@ -1,10 +1,23 @@
+(** Utilities to implement and compose DOT generators for Ocamlgraph's
+    {!Graph.Graphviz.Dot}. *)
+
+open CCFun.Infix
+
+(** {1 Helper functions} *)
+
+(** Replaces all non-alphanumeric characters with [_]. *)
 let sanitise =
   String.map (function
     | c when CCChar.is_letter_ascii c || CCChar.is_digit_ascii c -> c
     | _ -> '_')
 
+(** Escapes special characters, then wraps it in double-quotes. *)
 let quote = Printf.sprintf {|%S|}
+
+(** Escapes special characters. *)
 let escape = String.escaped
+
+(** {!quote} is just {!escape} followed by wrapping with double-quotes. *)
 
 (** Module parameter type of {!Graph.Graphviz.Dot}. *)
 module type DotSig = sig
@@ -12,9 +25,7 @@ module type DotSig = sig
 
   type t
 
-  module V : sig
-    type t
-  end
+  module V : Graph.Sig.ANY_TYPE
 
   module E : sig
     type t
@@ -75,4 +86,88 @@ struct
   let vertex_attributes (x, _) = G.vertex_attributes x
   let get_subgraph (x, _) = G.get_subgraph x
   let edge_attributes (x, _) = G.edge_attributes x
+end
+
+module DotGraphCombinators (DOT : sig
+  type t
+
+  module V : Graph.Sig.ANY_TYPE
+  module E : Graph.Sig.ANY_TYPE
+end) =
+struct
+  module type DotSig' =
+    DotSig with type t = DOT.t and type V.t = DOT.V.t and type E.t = DOT.E.t
+
+  include DOT
+
+  (** Modifies the given {!DotSig} so that it produces a subgraph of the given
+      [parent] graph. *)
+  let make_subgraph_of ~(parent : Graph.Graphviz.DotAttributes.subgraph)
+      (dot : (module DotSig')) : (module DotSig') =
+    (module struct
+      include (val dot)
+
+      let get_subgraph gr =
+        Some
+          (match get_subgraph gr with
+          | None -> parent
+          | Some ({ sg_parent = None } as sg) ->
+              { sg with sg_parent = Some parent.sg_name }
+          | Some sg -> sg)
+    end)
+
+  (** Combines the given list of {!DotSig} into one single {!DotSig}.
+
+      The vertices/edges of each {!DotSig} are kept totally disconnected from
+      any other {!DotSig}'s vertices/edges. *)
+  let union (dots : (module DotSig') list) :
+      (module DotSig with type t = DOT.t list) =
+    (* Extracts a value from the [i]-th packed module. *)
+    let nth i f =
+      let module X = (val List.nth dots i) in
+      f (module X : DotSig')
+    in
+
+    (module struct
+      type t = DOT.t list
+
+      module V = struct
+        type t = int * DOT.V.t
+      end
+
+      module E = struct
+        type t = int * DOT.E.t
+
+        let src (i, e) = (i, nth i (fun (module X) -> X.E.src) e)
+        let dst (i, e) = (i, nth i (fun (module X) -> X.E.dst) e)
+      end
+
+      let iter_vertex k =
+        List.iteri (fun i ->
+            nth i (fun (module X) -> X.iter_vertex) (fun v -> k (i, v)))
+
+      let iter_edges_e k =
+        List.iteri (fun i ->
+            nth i (fun (module X) -> X.iter_edges_e) (fun e -> k (i, e)))
+
+      let graph_attributes =
+        CCList.flat_map_i (fun i ->
+            nth i (fun (module X) -> X.graph_attributes))
+
+      let default_vertex_attributes =
+        CCList.flat_map_i (fun i ->
+            nth i (fun (module X) -> X.default_vertex_attributes))
+
+      let default_edge_attributes =
+        CCList.flat_map_i (fun i ->
+            nth i (fun (module X) -> X.default_edge_attributes))
+
+      let vertex_name (i, v) = nth i (fun (module X) -> X.vertex_name) v
+
+      let vertex_attributes (i, v) =
+        nth i (fun (module X) -> X.vertex_attributes) v
+
+      let edge_attributes (i, e) = nth i (fun (module X) -> X.edge_attributes) e
+      let get_subgraph (i, v) = nth i (fun (module X) -> X.get_subgraph) v
+    end)
 end
