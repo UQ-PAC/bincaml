@@ -120,6 +120,7 @@ end
 
 include Graph.Graphviz.Dot (Dsgraph_ocamlgraph_dot)
 
+(** Renders DOT for the {!DSGraph.t} of {b one} procedure. *)
 let dot_string g =
   let b = Buffer.create 10 in
   let fmt = Format.formatter_of_buffer b in
@@ -127,3 +128,21 @@ let dot_string g =
   fprint_graph fmt g;
   Format.pp_print_flush fmt ();
   Buffer.to_bytes b |> Bytes.unsafe_to_string
+
+(** Renders DOT for the {!DSGraph.t} of multiple procedures, labelling them with
+    the procedure name. *)
+let dot_string_of_many (gs : DSGraph.t IDMap.t) =
+  match IDMap.min_binding_opt gs with
+  | None -> ""
+  | Some (first_proc_id, _) ->
+      let curr_proc_id = ref first_proc_id in
+      let module Labelled_dsgraph_dot = struct
+        include Dsgraph_ocamlgraph_dot
+
+        let get_subgraph _ =
+          let sg_name = ID.name !curr_proc_id and sg_parent = None in
+          let sg_attributes = [ `Label sg_name; `Fontsize 16 ] in
+          Some
+            { Graph.Graphviz.DotAttributes.sg_name; sg_attributes; sg_parent }
+      end in
+      "a"

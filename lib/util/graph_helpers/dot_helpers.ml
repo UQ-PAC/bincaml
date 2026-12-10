@@ -76,3 +76,45 @@ struct
   let get_subgraph (x, _) = G.get_subgraph x
   let edge_attributes (x, _) = G.edge_attributes x
 end
+
+(** Modifies the given {!DotSig} so that it is a subgraph of the given [parent]
+    graph. *)
+let make_subgraph_of (type t) ~(parent : Graph.Graphviz.DotAttributes.subgraph)
+    (dot : (module DotSig with type t = t)) : (module DotSig with type t = t) =
+  (module struct
+    include (val dot)
+
+    let get_subgraph gr =
+      Some
+        (match get_subgraph gr with
+        | None -> parent
+        | Some ({ sg_parent = None } as sg) ->
+            { sg with sg_parent = Some parent.sg_name }
+        | Some sg -> sg)
+  end)
+
+(** Combines the given list of {!DotSig} into one single {!DotSig}.
+
+    The vertices/edges of each {!DotSig} are kept totally disconnected from any
+    other {!DotSig}'s vertices/edges. *)
+let union_dot_graphs (type t1 t2) (dot1 : (module DotSig with type t = t1))
+    (dot2 : (module DotSig with type t = t2)) :
+    (module DotSig with type t = Either.t) =
+  let module Dot1 = (val dot1) in
+  let module Dot2 = (val dot2) in
+  (module struct
+    type nonrec t = t list
+
+    module V = struct
+      type t = (Dot1.V.t, Dot2.V.t) Either.t
+    end
+
+    module E = struct
+      type t = (Dot1.E.t, Dot2.E.t) Either.t
+
+      let src = Either.map ~left:Dot1.E.src ~right:Dot2.E.src
+      let dst = Either.map ~left:Dot1.E.dst ~right:Dot2.E.dst
+    end
+
+    let iter_vertex
+  end)
