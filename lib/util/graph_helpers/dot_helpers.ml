@@ -109,7 +109,13 @@ struct
       The vertices/edges of each {!DotSig} are kept totally disconnected from
       any other {!DotSig}'s vertices/edges. *)
   let union (dots : (module DotSig') list) :
-      (module DotSig with type t = DOT.t list) =
+    (module DotSig with type t = DOT.t list) =
+    (* Extracts a value from the [i]-th packed module. *)
+    let nth i f =
+      let module X = (val List.nth dots i) in
+      f (module X : DotSig')
+    in
+
     (module struct
       type t = DOT.t list
 
@@ -120,54 +126,36 @@ struct
       module E = struct
         type t = int * DOT.e
 
-        let src (i, e) =
-          let module X = (val List.nth dots i) in
-          (i, X.E.src e)
-
-        let dst (i, e) =
-          let module X = (val List.nth dots i) in
-          (i, X.E.dst e)
+        let src (i, e) = (i, nth i (fun (module X) -> X.E.src) e)
+        let dst (i, e) = (i, nth i (fun (module X) -> X.E.dst) e)
       end
 
       let iter_vertex k =
         List.iteri (fun i ->
-            let module X = (val List.nth dots i) in
-            X.iter_vertex (fun v -> k (i, v)))
+            nth i (fun (module X) -> X.iter_vertex) (fun v -> k (i, v)))
 
       let iter_edges_e k =
         List.iteri (fun i ->
-            let module X = (val List.nth dots i) in
-            X.iter_edges_e (fun e -> k (i, e)))
+            nth i (fun (module X) -> X.iter_edges_e) (fun e -> k (i, e)))
 
       let graph_attributes =
         CCList.flat_map_i (fun i ->
-            let module X = (val List.nth dots i) in
-            X.graph_attributes)
+            nth i (fun (module X) -> X.graph_attributes))
 
       let default_vertex_attributes =
         CCList.flat_map_i (fun i ->
-            let module X = (val List.nth dots i) in
-            X.default_vertex_attributes)
+            nth i (fun (module X) -> X.default_vertex_attributes))
 
       let default_edge_attributes =
         CCList.flat_map_i (fun i ->
-            let module X = (val List.nth dots i) in
-            X.default_edge_attributes)
+            nth i (fun (module X) -> X.default_edge_attributes))
 
-      let vertex_name (i, v) =
-        let module X = (val List.nth dots i) in
-        X.vertex_name v
+      let vertex_name (i, v) = nth i (fun (module X) -> X.vertex_name) v
 
       let vertex_attributes (i, v) =
-        let module X = (val List.nth dots i) in
-        X.vertex_attributes v
+        nth i (fun (module X) -> X.vertex_attributes) v
 
-      let edge_attributes (i, e) =
-        let module X = (val List.nth dots i) in
-        X.edge_attributes e
-
-      let get_subgraph (i, v) =
-        let module X = (val List.nth dots i) in
-        X.get_subgraph v
+      let edge_attributes (i, e) = nth i (fun (module X) -> X.edge_attributes) e
+      let get_subgraph (i, v) = nth i (fun (module X) -> X.get_subgraph) v
     end)
 end
