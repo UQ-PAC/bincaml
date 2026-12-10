@@ -109,10 +109,10 @@ end
 
 include Graph.Graphviz.Dot (Dsgraph_ocamlgraph_dot)
 
-open struct
-  module Dsgraph_combinators =
-    Dot_helpers.DotGraphCombinators (Dsgraph_ocamlgraph_dot)
+module Dsgraph_combinators =
+  Dot_helpers.DotGraphCombinators (Dsgraph_ocamlgraph_dot)
 
+open struct
   let string_of_fprint fprint x =
     let b = Buffer.create 10 in
     let fmt = Format.formatter_of_buffer b in
@@ -125,22 +125,26 @@ end
 (** Renders DOT for the {!DSGraph.t} of {b one} procedure. *)
 let dot_string = string_of_fprint fprint_graph
 
+let make_dot_subgraph label =
+  let sg_name = Dot_helpers.sanitise label
+  and sg_attributes = [ `Label label; `Fontsize 24 ] in
+  { Graph.Graphviz.DotAttributes.sg_name; sg_attributes; sg_parent = None }
+
+let dot_graphs_of_dsgraphs (dsgraphs : (ID.t * DSGraph.t) Iter.t) =
+  dsgraphs
+  |> Iter.map (fun (pid, g) ->
+      let proc_graph = make_dot_subgraph (ID.name pid) in
+      Dsgraph_combinators.make_subgraph_of ~parent:proc_graph
+        (module Dsgraph_ocamlgraph_dot)
+      |> Fun.flip Dsgraph_combinators.persistent g)
+  |> Iter.to_list
+
 (** Renders DOT for the {!DSGraph.t} of multiple procedures, labelling them with
     the procedure name. *)
 let dot_string_of_many (gs : DSGraph.t IDMap.t) =
   let module Dsgraph_of_many =
-    (val IDMap.keys gs
-         |> Iter.map (fun proc_id ->
-             let open Graph.Graphviz.DotAttributes in
-             let label = ID.name proc_id in
-             let sg_name = Dot_helpers.sanitise label
-             and sg_attributes = [ `Label label; `Fontsize 24 ] in
-             { sg_name; sg_attributes; sg_parent = None })
-         |> Iter.map (fun parent ->
-             Dsgraph_combinators.make_subgraph_of ~parent
-               (module Dsgraph_ocamlgraph_dot))
-         |> Iter.to_list |> Dsgraph_combinators.union)
+    (val dot_graphs_of_dsgraphs (IDMap.to_iter gs) |> Dsgraph_combinators.union)
   in
   let module Dot_dsgraph_of_many = Graph.Graphviz.Dot (Dsgraph_of_many) in
   string_of_fprint Dot_dsgraph_of_many.fprint_graph
-    (List.of_iter (IDMap.values gs))
+    (List.replicate (IDMap.cardinal gs) ())
