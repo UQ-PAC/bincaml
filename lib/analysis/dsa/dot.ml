@@ -6,17 +6,6 @@ end
 open Bincaml_util.Common
 open Bincaml_util.Graph_helpers
 
-(** {1 Helper functions} *)
-
-let sanitise =
-  String.map (function
-    | '-' -> 'm'
-    | c when CCChar.is_letter_ascii c || CCChar.is_digit_ascii c -> c
-    | _ -> '_')
-
-let quote = Printf.sprintf {|%S|}
-let escape = String.escaped
-
 (** {1 Ocamlgraph-compatible representation of DSGraph} *)
 
 module Dsgraph_ocamlgraph = struct

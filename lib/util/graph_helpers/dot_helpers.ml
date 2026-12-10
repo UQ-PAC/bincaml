@@ -1,12 +1,20 @@
 open CCFun.Infix
 
+(** {1 Helper functions} *)
+
+(** Replaces all non-alphanumeric characters with [_]. *)
 let sanitise =
   String.map (function
     | c when CCChar.is_letter_ascii c || CCChar.is_digit_ascii c -> c
     | _ -> '_')
 
+(** Escapes special characters, then wraps it in double-quotes. *)
 let quote = Printf.sprintf {|%S|}
+
+(** Escapes special characters. *)
 let escape = String.escaped
+
+(** {!quote} is just {!escape} followed by wrapping with double-quotes. *)
 
 (** Module parameter type of {!Graph.Graphviz.Dot}. *)
 module type DotSig = sig
@@ -91,7 +99,7 @@ struct
 
   include DOT
 
-  (** Modifies the given {!DotSig} so that it is a subgraph of the given
+  (** Modifies the given {!DotSig} so that it produces a subgraph of the given
       [parent] graph. *)
   let make_subgraph_of ~(parent : Graph.Graphviz.DotAttributes.subgraph)
       (dot : (module DotSig')) : (module DotSig') =
