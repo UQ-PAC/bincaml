@@ -1,3 +1,6 @@
+(** Utilities to implement and compose DOT generators for Ocamlgraph's
+    {!Graph.Graphviz.Dot}. *)
+
 open CCFun.Infix
 
 (** {1 Helper functions} *)

@@ -110,6 +110,9 @@ end
 include Graph.Graphviz.Dot (Dsgraph_ocamlgraph_dot)
 
 open struct
+  module Dsgraph_combinators =
+    Dot_helpers.DotGraphCombinators (Dsgraph_ocamlgraph_dot)
+
   let string_of_fprintf fprintf x =
     let b = Buffer.create 10 in
     let fmt = Format.formatter_of_buffer b in
@@ -125,9 +128,6 @@ let dot_string = string_of_fprintf fprint_graph
 (** Renders DOT for the {!DSGraph.t} of multiple procedures, labelling them with
     the procedure name. *)
 let dot_string_of_many (gs : DSGraph.t IDMap.t) =
-  let module DotGraphCombinators =
-    Dot_helpers.DotGraphCombinators (Dsgraph_ocamlgraph_dot)
-  in
   let module Dsgraph_of_many =
     (val IDMap.keys gs
          |> Iter.map (fun proc_id ->
@@ -137,9 +137,9 @@ let dot_string_of_many (gs : DSGraph.t IDMap.t) =
              and sg_attributes = [ `Label label; `Fontsize 24 ] in
              { sg_name; sg_attributes; sg_parent = None })
          |> Iter.map (fun parent ->
-             DotGraphCombinators.make_subgraph_of ~parent
+             Dsgraph_combinators.make_subgraph_of ~parent
                (module Dsgraph_ocamlgraph_dot))
-         |> Iter.to_list |> DotGraphCombinators.union)
+         |> Iter.to_list |> Dsgraph_combinators.union)
   in
   let module Dot_dsgraph_of_many = Graph.Graphviz.Dot (Dsgraph_of_many) in
   string_of_fprintf Dot_dsgraph_of_many.fprint_graph
