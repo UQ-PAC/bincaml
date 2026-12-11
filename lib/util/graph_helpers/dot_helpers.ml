@@ -1,6 +1,8 @@
 (** Utilities to implement and compose DOT generators for Ocamlgraph's
     {!Graph.Graphviz.Dot}. *)
 
+open CCFun.Infix
+
 (** {1 Helper functions} *)
 
 (** Replaces all non-alphanumeric characters with [_]. *)
@@ -168,40 +170,37 @@ struct
       let get_subgraph (i, v) = nth i (fun (module X) -> X.get_subgraph) v
     end)
 
-  open struct
-    let counter_for_precompute = Atomic.make 0
-  end
-
   let precompute (type t) (module Dot : DotSig' with type t = t) (g : t) :
       (module DotSig with type t = unit) =
-    let this_id = Atomic.fetch_and_add counter_for_precompute in
-
-    let verts =
-      Fun.flip Dot.iter_vertex g
-      |> Iter.map (fun v -> (Dot.vertex_name v, v))
-      |> Iter.to_hashtbl
-    and edges = (Fun.flip Dot.iter_edges_e g) in
-
-    let precompute_for (type a) vals f : int -> _ array =
-      Array.get (Array.map f vals)
+    let verts = Iter.to_array (Fun.flip Dot.iter_vertex g) in
+    let vert_to_index : Dot.V.t -> int =
+      let vert_indices_by_name =
+        Iter.of_array verts
+        |> Iter.mapi (fun i v -> (Dot.vertex_name v, i))
+        |> Iter.to_hashtbl
+      in
+      fun v -> Hashtbl.find vert_indices_by_name (Dot.vertex_name v)
     in
+    let edges = Iter.to_array (Fun.flip Dot.iter_edges_e g) in
+
+    let precompute_for vals f = Array.get (Array.map f vals) in
 
     (module struct
       type t = unit
 
       module V = struct
-        type t = string
+        type t = int
       end
 
       module E = struct
-        type t = string * string
+        type t = int
 
-        let src = fst
-        let dst = snd
+        let src = precompute_for edges (Dot.E.src %> vert_to_index)
+        let dst = precompute_for edges (Dot.E.dst %> vert_to_index)
       end
 
-      let iter_vertex k () = Array.iter k verts
-      let iter_edges_e k () = Array.iter k edges
+      let iter_vertex k () = Array.iteri (fun i _ -> k i) verts
+      let iter_edges_e k () = Array.iteri (fun i _ -> k i) edges
       let graph_attributes = Fun.const (Dot.graph_attributes g)
 
       let default_vertex_attributes =
