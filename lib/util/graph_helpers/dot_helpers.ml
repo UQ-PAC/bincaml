@@ -296,7 +296,7 @@ let precompute (type t) (module DOT : DotSig' with type t = t) (g : t) :
       let dst = precompute_edges (DOT.E.dst %> DOT.vertex_name)
     end
 
-    let iter_vertex k () = k |> (StringMap.to_iter verts |> Iter.map fst)
+    let iter_vertex k () = StringMap.keys verts k
 
     let iter_edges_e k () =
       Iter.int_range ~start:0 ~stop:(Array.length edges - 1) k
