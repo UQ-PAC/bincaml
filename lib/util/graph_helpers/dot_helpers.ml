@@ -162,9 +162,9 @@ let make_subgraph_of (type t v e) ?parent
     let default_edge_attributes = DOT.default_edge_attributes
     let edge_attributes = DOT.edge_attributes
 
-    let vertex_name = function
-      | Left v -> DOT.vertex_name v
-      | Right () -> "subgraph_vertex"
+    let vertex_name =
+      ( function Left v -> DOT.vertex_name v | Right () -> "subgraph_vertex" )
+      %> Option.map_or ~default:Fun.id String.cat parent_name
 
     let vertex_attributes = function
       | Left v -> DOT.vertex_attributes v
