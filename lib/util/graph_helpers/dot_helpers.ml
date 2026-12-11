@@ -115,16 +115,21 @@ let make_subgraph_of (type t v e)
     ~(parent : Graph.Graphviz.DotAttributes.subgraph)
     (module DOT : DotSig' with type t = t and type v = v and type e = e) :
     (module DotSig' with type t = t and type v = v and type e = e) =
+  let prefix s = parent.sg_name ^ "_" ^ s in
+
   (module struct
     include DOT
 
     let get_subgraph gr =
       Some
         (match get_subgraph gr with
-        | None -> parent
-        | Some ({ sg_parent = None } as sg) ->
-            { sg with sg_parent = Some parent.sg_name }
-        | Some sg -> sg)
+        | Some ({ sg_name; sg_parent } as sg) ->
+            let sg_name = prefix sg_name
+            and sg_parent =
+              sg_parent |> Option.fold ~some:prefix ~none:parent.sg_name
+            in
+            { sg with sg_name; sg_parent = Some sg_parent }
+        | None -> parent)
   end)
 
 (** {2 Union of DOT graphs} *)
@@ -179,7 +184,7 @@ let union (type t v e)
           nth i (fun (module X) -> X.default_edge_attributes))
 
     let vertex_name (i, v) =
-      Printf.sprintf "%d_%s" i (nth i (fun (module X) -> X.vertex_name) v)
+      Printf.sprintf "union%d_%s" i (nth i (fun (module X) -> X.vertex_name) v)
 
     let vertex_attributes (i, v) =
       nth i (fun (module X) -> X.vertex_attributes) v

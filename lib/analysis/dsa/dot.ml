@@ -56,7 +56,7 @@ module Dsgraph_ocamlgraph_dot = struct
 
         To avoid that repetition, we want to only return the first cell of each
         record node. *)
-    let iter_vertex = Dsgraph_ocamlgraph.iter_vertex_bases
+    (* let iter_vertex = Dsgraph_ocamlgraph.iter_vertex_bases *)
 
     let graph_attributes g = [ `Rankdir `LeftToRight ]
     let default_vertex_attributes g = []
@@ -130,8 +130,9 @@ let make_dot_subgraph label =
 let dot_graphs_of_dsgraphs ?parent (dsgraphs : (ID.t * DSGraph.t) Iter.t) =
   dsgraphs
   |> Iter.map (fun (pid, g) ->
-      Dot_helpers.precompute (module Dsgraph_ocamlgraph_dot) g
-      |> Dot_helpers.make_subgraph_of ~parent:(make_dot_subgraph (ID.name pid)))
+      (pid, Dot_helpers.precompute (module Dsgraph_ocamlgraph_dot) g))
+  |> Iter.map2 (fun pid ->
+      Dot_helpers.make_subgraph_of ~parent:(make_dot_subgraph (ID.name pid)))
   |> Iter.map
        (match parent with
        | Some parent -> Dot_helpers.make_subgraph_of ~parent
@@ -142,8 +143,8 @@ let dot_graphs_of_dsgraphs ?parent (dsgraphs : (ID.t * DSGraph.t) Iter.t) =
     the procedure name. *)
 let dot_string_of_many (gs : DSGraph.t IDMap.t) =
   let module Dsgraph_of_many =
-    (val dot_graphs_of_dsgraphs (IDMap.to_iter gs) |> Dot_helpers.union)
+    (val dot_graphs_of_dsgraphs (IDMap.to_iter gs)
+         |> Dot_helpers.union_of_precomputed)
   in
   let module Dot_dsgraph_of_many = Graph.Graphviz.Dot (Dsgraph_of_many) in
-  string_of_fprint Dot_dsgraph_of_many.fprint_graph
-    (List.replicate (IDMap.cardinal gs) ())
+  string_of_fprint Dot_dsgraph_of_many.fprint_graph ()
