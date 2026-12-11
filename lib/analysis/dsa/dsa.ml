@@ -440,10 +440,9 @@ let dsa_with_phase_dots (p : Program.t) :
       in
 
       let dot_graphs =
-        Dot.dot_graphs_of_dsgraphs dsgraphs
-        |> List.map
-             (Dot.Dsgraph_combinators.make_subgraph_of
-                ~parent:(Dot.make_dot_subgraph (show_phase phase)))
+        dsgraphs
+        |> Dot.dot_graphs_of_dsgraphs
+             ~parent:(Dot.make_dot_subgraph (show_phase phase))
       in
       Queue.push dot_graphs all_graphs;
 
@@ -455,10 +454,10 @@ let dsa_with_phase_dots (p : Program.t) :
         all_graphs |> Iter.of_queue |> Iter.flat_map_l Fun.id |> Iter.to_list
       in
       let module Dsgraph_of_phases =
-        (val Dot.Dsgraph_combinators.union all_graphs)
+        (val Bincaml_util.Graph_helpers.Dot_helpers.union all_graphs)
       in
       let module Dot_of_phases = Graph.Graphviz.Dot (Dsgraph_of_phases) in
-      Dot_of_phases.fprint_graph fmt (List.map (Fun.const ()) all_graphs) )
+      Dot_of_phases.fprint_graph fmt (List.map (fun _ -> ()) all_graphs) )
 
 (** Perform data structure analysis and print the dsgraphs as dot graphs to
     stdout. *)
