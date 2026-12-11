@@ -110,26 +110,76 @@ end
 (** {2 Nesting (subgraphs) of DOT graphs} *)
 
 (** Modifies the given {!DotSig} so that it produces a subgraph of the given
-    [parent] graph. *)
-let make_subgraph_of (type t v e)
-    ~(parent : Graph.Graphviz.DotAttributes.subgraph)
+    [parent] graph.
+
+    This implementation is a bit of a hack. This is needed because subgraphs are
+    attached to a vertex, but this causes problems when a subgraph only wraps
+    other subgraphs. In that case, there is no vertex with the wrapping subgraph
+    as its immediate parent, and so that subgraph never gets printed. *)
+let make_subgraph_of (type t v e) ?parent
     (module DOT : DotSig' with type t = t and type v = v and type e = e) :
-    (module DotSig' with type t = t and type v = v and type e = e) =
-  let prefix s = parent.sg_name ^ "_" ^ s in
+    (module DotSig'
+       with type t = t
+        and type v = (v, unit) Either.t
+        and type e = e) =
+  let open Graph.Graphviz.DotAttributes in
+  let parent_name = Option.map (fun x -> x.sg_name) parent in
+  let prefix =
+    match parent_name with
+    | None -> Fun.id
+    | Some parent_name -> fun s -> parent_name ^ "_" ^ s
+  in
 
   (module struct
-    include DOT
+    open struct
+      type (!'a, !'b) either = ('a, 'b) Either.t = Left of 'a | Right of 'b
+    end
 
-    let get_subgraph gr =
-      Some
-        (match get_subgraph gr with
-        | Some ({ sg_name; sg_parent } as sg) ->
-            let sg_name = prefix sg_name
-            and sg_parent =
-              sg_parent |> Option.map_or ~default:parent.sg_name prefix
-            in
-            { sg with sg_name; sg_parent = Some sg_parent }
-        | None -> parent)
+    module V = struct
+      type t = (v, unit) either
+    end
+
+    module E = struct
+      type t = e
+
+      let src x = Left (DOT.E.src x)
+      let dst x = Left (DOT.E.dst x)
+    end
+
+    type t = DOT.t
+    type v = V.t
+    type e = E.t
+
+    let iter_vertex k gr =
+      Fun.flip DOT.iter_vertex gr
+      |> Iter.map Either.left
+      |> Iter.cons (Either.Right ())
+      |> Iter.iter k
+
+    let iter_edges_e = DOT.iter_edges_e
+    let graph_attributes = DOT.graph_attributes
+    let default_vertex_attributes = DOT.default_vertex_attributes
+    let default_edge_attributes = DOT.default_edge_attributes
+    let edge_attributes = DOT.edge_attributes
+
+    let vertex_name = function
+      | Left v -> DOT.vertex_name v
+      | Right () -> "subgraph_vertex"
+
+    let vertex_attributes = function
+      | Left v -> DOT.vertex_attributes v
+      | Right () -> [ `Style `Invis ]
+
+    let get_subgraph v =
+      (match v with Left v -> DOT.get_subgraph v | Right () -> None)
+      |> function
+      | Some sg ->
+          let sg_name = prefix sg.sg_name
+          and sg_parent =
+            Option.map prefix sg.sg_parent |> Option.or_ ~else_:parent_name
+          in
+          Some { sg with sg_name; sg_parent }
+      | None -> parent
   end)
 
 (** {2 Union of DOT graphs} *)

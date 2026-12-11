@@ -134,9 +134,7 @@ let dot_graphs_of_dsgraphs ?parent (dsgraphs : (ID.t * DSGraph.t) Iter.t) =
   |> Iter.map2 (fun pid ->
       Dot_helpers.make_subgraph_of ~parent:(make_dot_subgraph (ID.name pid)))
   |> Iter.map
-       (match parent with
-       | Some parent -> Dot_helpers.make_subgraph_of ~parent
-       | None -> Fun.id)
+       (Dot_helpers.make_subgraph_of ?parent)
   |> Iter.to_list
 
 (** Renders DOT for the {!DSGraph.t} of multiple procedures, labelling them with
