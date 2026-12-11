@@ -133,7 +133,7 @@ let make_dot_subgraph label =
 let dot_graphs_of_dsgraphs (dsgraphs : (ID.t * DSGraph.t) Iter.t) =
   dsgraphs
   |> Iter.map (fun (pid, g) ->
-      Dsgraph_combinators.persistent (module Dsgraph_ocamlgraph_dot) g
+      Dsgraph_combinators.precompute (module Dsgraph_ocamlgraph_dot) g
       |> Dsgraph_combinators.make_subgraph_of
            ~parent:(make_dot_subgraph (ID.name pid)))
   |> Iter.to_list

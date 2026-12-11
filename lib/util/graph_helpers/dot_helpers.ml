@@ -1,8 +1,6 @@
 (** Utilities to implement and compose DOT generators for Ocamlgraph's
     {!Graph.Graphviz.Dot}. *)
 
-open CCFun.Infix
-
 (** {1 Helper functions} *)
 
 (** Replaces all non-alphanumeric characters with [_]. *)
@@ -170,31 +168,40 @@ struct
       let get_subgraph (i, v) = nth i (fun (module X) -> X.get_subgraph) v
     end)
 
-  let persistent (type t) (module Dot : DotSig' with type t = t) (g : t) :
-      (module DotSig' with type t = unit) =
-    let verts = Iter.persistent (Fun.flip Dot.iter_vertex g)
-    and edges = Iter.persistent (Fun.flip Dot.iter_edges_e g) in
+  open struct
+    let counter_for_precompute = Atomic.make 0
+  end
 
-    let precompute_for (type a) vals f =
-      let module HashtblPhysical = Hashtbl.Make (struct
-        type t = a
+  let precompute (type t) (module Dot : DotSig' with type t = t) (g : t) :
+      (module DotSig with type t = unit) =
+    let this_id = Atomic.fetch_and_add counter_for_precompute in
 
-        let equal = CCEqual.physical
-        let hash _ = 0
-      end) in
-      let precomputed = HashtblPhysical.create 3 in
-      Iter.iter (fun k -> HashtblPhysical.replace precomputed k (f k)) vals;
-      HashtblPhysical.find precomputed
+    let verts =
+      Fun.flip Dot.iter_vertex g
+      |> Iter.map (fun v -> (Dot.vertex_name v, v))
+      |> Iter.to_hashtbl
+    and edges = (Fun.flip Dot.iter_edges_e g) in
+
+    let precompute_for (type a) vals f : int -> _ array =
+      Array.get (Array.map f vals)
     in
 
     (module struct
       type t = unit
 
-      module V = Dot.V
-      module E = Dot.E
+      module V = struct
+        type t = string
+      end
 
-      let iter_vertex k () = verts k
-      let iter_edges_e k () = edges k
+      module E = struct
+        type t = string * string
+
+        let src = fst
+        let dst = snd
+      end
+
+      let iter_vertex k () = Array.iter k verts
+      let iter_edges_e k () = Array.iter k edges
       let graph_attributes = Fun.const (Dot.graph_attributes g)
 
       let default_vertex_attributes =
