@@ -56,7 +56,7 @@ module Dsgraph_ocamlgraph_dot = struct
 
         To avoid that repetition, we want to only return the first cell of each
         record node. *)
-    (* let iter_vertex = Dsgraph_ocamlgraph.iter_vertex_bases *)
+    let iter_vertex = Dsgraph_ocamlgraph.iter_vertex_bases
 
     let graph_attributes g = [ `Rankdir `LeftToRight ]
     let default_vertex_attributes g = []
