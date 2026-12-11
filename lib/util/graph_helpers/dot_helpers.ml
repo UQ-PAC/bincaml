@@ -113,10 +113,10 @@ end
     [parent] graph. *)
 let make_subgraph_of (type t v e)
     ~(parent : Graph.Graphviz.DotAttributes.subgraph)
-    (dot : (module DotSig' with type t = t and type v = v and type e = e)) :
+    (module DOT : DotSig' with type t = t and type v = v and type e = e) :
     (module DotSig' with type t = t and type v = v and type e = e) =
   (module struct
-    include (val dot)
+    include DOT
 
     let get_subgraph gr =
       Some
@@ -214,50 +214,27 @@ let union_of_precomputed (type v e)
 
 (** {2 Precompute a DOT graph} *)
 
-open struct
-  module Precompute_key : sig
-    type t = private int
+let precompute (type t) (module DOT : DotSig' with type t = t) (g : t) :
+    (module DotSig' with type t = unit and type v = int and type e = int) =
+  let verts = Iter.to_array (Fun.flip DOT.iter_vertex g)
+  and edges = Iter.to_array (Fun.flip DOT.iter_edges_e g) in
 
-    val of_int : int -> t
-    val to_int : t -> int
-  end = struct
-    type t = int
-
-    let of_int = Fun.id
-    let to_int = Fun.id
-  end
-end
-
-type precompute_key = Precompute_key.t
-
-let precompute (type t) (module Dot : DotSig' with type t = t) (g : t) :
-    (module DotSig'
-       with type t = unit
-        and type v = precompute_key
-        and type e = precompute_key) =
-  let verts = Iter.to_array (Fun.flip Dot.iter_vertex g)
-  and edges = Iter.to_array (Fun.flip Dot.iter_edges_e g) in
-
-  let vert_to_index : Dot.V.t -> Precompute_key.t =
+  let vert_to_index : DOT.V.t -> int =
     let vert_indices_by_name =
       Iter.of_array_i verts
-      |> Iter.map (fun (i, v) -> (Dot.vertex_name v, Precompute_key.of_int i))
+      |> Iter.map (fun (i, v) -> (DOT.vertex_name v, i))
       |> Iter.to_hashtbl
     in
-    fun v -> Hashtbl.find vert_indices_by_name (Dot.vertex_name v)
+    fun v -> Hashtbl.find vert_indices_by_name (DOT.vertex_name v)
   in
 
-  let iter_indices vals =
-    Iter.int_range ~start:0 ~stop:(Array.length vals - 1)
-    |> Iter.map Precompute_key.of_int
-  and precompute_for vals f =
-    Precompute_key.to_int %> Array.get (Array.map f vals)
-  in
+  let iter_indices_of arr = Iter.int_range ~start:0 ~stop:(Array.length arr - 1)
+  and precompute_for arr f = Array.get (Array.map f arr) in
 
   (module struct
     type t = unit
-    type v = precompute_key
-    type e = precompute_key
+    type v = int
+    type e = int
 
     module V = struct
       type t = v
@@ -266,17 +243,17 @@ let precompute (type t) (module Dot : DotSig' with type t = t) (g : t) :
     module E = struct
       type t = e
 
-      let src = precompute_for edges (Dot.E.src %> vert_to_index)
-      let dst = precompute_for edges (Dot.E.dst %> vert_to_index)
+      let src = precompute_for edges (DOT.E.src %> vert_to_index)
+      let dst = precompute_for edges (DOT.E.dst %> vert_to_index)
     end
 
-    let iter_vertex k () = iter_indices verts k
-    let iter_edges_e k () = iter_indices edges k
-    let graph_attributes = Fun.const (Dot.graph_attributes g)
-    let default_vertex_attributes = Fun.const (Dot.default_vertex_attributes g)
-    let default_edge_attributes = Fun.const (Dot.default_edge_attributes g)
-    let vertex_name = precompute_for verts Dot.vertex_name
-    let vertex_attributes = precompute_for verts Dot.vertex_attributes
-    let edge_attributes = precompute_for edges Dot.edge_attributes
-    let get_subgraph = precompute_for verts Dot.get_subgraph
+    let iter_vertex k () = iter_indices_of verts k
+    let iter_edges_e k () = iter_indices_of edges k
+    let graph_attributes = Fun.const (DOT.graph_attributes g)
+    let default_vertex_attributes = Fun.const (DOT.default_vertex_attributes g)
+    let default_edge_attributes = Fun.const (DOT.default_edge_attributes g)
+    let vertex_name = precompute_for verts DOT.vertex_name
+    let vertex_attributes = precompute_for verts DOT.vertex_attributes
+    let edge_attributes = precompute_for edges DOT.edge_attributes
+    let get_subgraph = precompute_for verts DOT.get_subgraph
   end)
