@@ -454,10 +454,11 @@ let dsa_with_phase_dots (p : Program.t) :
         all_graphs |> Iter.of_queue |> Iter.flat_map_l Fun.id |> Iter.to_list
       in
       let module Dsgraph_of_phases =
-        (val Bincaml_util.Graph_helpers.Dot_helpers.union all_graphs)
+        (val Bincaml_util.Graph_helpers.Dot_helpers.union_of_precomputed
+               all_graphs)
       in
       let module Dot_of_phases = Graph.Graphviz.Dot (Dsgraph_of_phases) in
-      Dot_of_phases.fprint_graph fmt (List.map (fun _ -> ()) all_graphs) )
+      Dot_of_phases.fprint_graph fmt () )
 
 (** Perform data structure analysis and print the dsgraphs as dot graphs to
     stdout. *)

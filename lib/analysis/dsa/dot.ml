@@ -146,5 +146,6 @@ let dot_string_of_many (gs : DSGraph.t IDMap.t) =
     (val dot_graphs_of_dsgraphs (IDMap.to_iter gs)
          |> Dot_helpers.union_of_precomputed)
   in
-  let module Dot_dsgraph_of_many = Graph.Graphviz.Dot (Dsgraph_of_many) in
+  let module S = (val Dot_helpers.make_subgraph_of ~parent:(make_dot_subgraph "BOOP") (module Dsgraph_of_many)) in
+  let module Dot_dsgraph_of_many = Graph.Graphviz.Dot (S) in
   string_of_fprint Dot_dsgraph_of_many.fprint_graph ()
