@@ -170,9 +170,8 @@ struct
       let get_subgraph (i, v) = nth i (fun (module X) -> X.get_subgraph) v
     end)
 
-  let persistent (type t) (dot : (module DotSig' with type t = t)) (g : t) :
+  let persistent (type t) (module Dot : DotSig' with type t = t) (g : t) :
       (module DotSig' with type t = unit) =
-    let module Dot = (val dot) in
     let verts = Iter.persistent (Fun.flip Dot.iter_vertex g)
     and edges = Iter.persistent (Fun.flip Dot.iter_edges_e g) in
 
