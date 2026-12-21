@@ -363,7 +363,7 @@ let top_down prog graphs =
   graphs
 
 type dsa_result =
-  (Sva.SymAddrSetLattice.t Constraint.t Iter.t * DSGraph.t) IDMap.t
+  (Sva.SymAddrSetLattice.t Constraint.t list * DSGraph.t) IDMap.t
 
 type dsa_phase = [ `Local | `BU | `TD ]
 type _ Effect.t += Dsa_graph_state : dsa_phase * dsa_result -> unit Effect.t
