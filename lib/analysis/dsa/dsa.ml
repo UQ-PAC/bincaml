@@ -97,7 +97,7 @@ let symbolic_values v =
     however actual params of calls will not be unified for precision and should
     be unified at use in the BU/TD phases. *)
 let make_local_graph proc sva
-    (constraints : Sva.SymAddrSetLattice.t Constraint.t Iter.t) : DSGraph.t =
+    (constraints : Sva.SymAddrSetLattice.t Constraint.t list) : DSGraph.t =
   let g = DSGraph.empty_graph () in
   let cells = Vector.create () in
   (* Add cells to the graph based on sva results *)
@@ -114,7 +114,7 @@ let make_local_graph proc sva
   in
 
   (* Construct base graph *)
-  Iter.iter
+  List.iter
     (fun constr ->
       match constr with
       | Constraint.Mem { addr; value; size } ->
@@ -217,7 +217,7 @@ let bottom_up prog graphs =
     IDSet.iter
       (fun pid ->
         let constraints, caller_graph = IDMap.find pid !graphs in
-        Iter.iter
+        List.iter
           Constraint.(
             function
             | Call { lhs; args; callee_id } -> f caller_graph lhs args callee_id
@@ -324,7 +324,7 @@ let top_down prog graphs =
     IDSet.iter
       (fun pid ->
         let constraints, caller_graph = IDMap.find pid graphs in
-        Iter.iter
+        List.iter
           Constraint.(
             function
             | Call { lhs; args; callee_id } -> f caller_graph lhs args callee_id
@@ -389,7 +389,7 @@ let dsa (p : Program.t) =
                   m "dsa constraint in %s= %s" (ID.show pid)
                     (Constraint.show Sva.SymAddrSetLattice.show x));
               x)
-          |> Iter.persistent
+          |> List.of_iter
         in
         (pid, (constraints, make_local_graph proc sva constraints)))
     |> IDMap.of_list
