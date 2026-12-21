@@ -582,3 +582,5 @@ let show_node (node : node) =
   Printf.sprintf "node%d %s"
     (ID.index (node_id node))
     (Node_flags.show (flags node))
+
+let clone (g : t) : t = Marshal.to_bytes g [] |> Fun.flip Marshal.from_bytes 0

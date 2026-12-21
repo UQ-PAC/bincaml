@@ -97,7 +97,7 @@ let symbolic_values v =
     however actual params of calls will not be unified for precision and should
     be unified at use in the BU/TD phases. *)
 let make_local_graph proc sva
-    (constraints : Sva.SymAddrSetLattice.t Constraint.t Iter.t) : DSGraph.t =
+    (constraints : Sva.SymAddrSetLattice.t Constraint.t list) : DSGraph.t =
   let g = DSGraph.empty_graph () in
   let cells = Vector.create () in
   (* Add cells to the graph based on sva results *)
@@ -114,7 +114,7 @@ let make_local_graph proc sva
   in
 
   (* Construct base graph *)
-  Iter.iter
+  List.iter
     (fun constr ->
       match constr with
       | Constraint.Mem { addr; value; size } ->
@@ -217,7 +217,7 @@ let bottom_up prog graphs =
     IDSet.iter
       (fun pid ->
         let constraints, caller_graph = IDMap.find pid !graphs in
-        Iter.iter
+        List.iter
           Constraint.(
             function
             | Call { lhs; args; callee_id } -> f caller_graph lhs args callee_id
@@ -324,7 +324,7 @@ let top_down prog graphs =
     IDSet.iter
       (fun pid ->
         let constraints, caller_graph = IDMap.find pid graphs in
-        Iter.iter
+        List.iter
           Constraint.(
             function
             | Call { lhs; args; callee_id } -> f caller_graph lhs args callee_id
@@ -362,8 +362,13 @@ let top_down prog graphs =
       ());
   graphs
 
-(** Perform data structure analysis and return the graphs for each procedure. *)
-let dsa (p : Program.t) =
+type dsa_result =
+  (Sva.SymAddrSetLattice.t Constraint.t list * DSGraph.t) IDMap.t
+
+type _ Effect.t += Dsa_graph_state : Dot.dsa_phase * dsa_result -> unit Effect.t
+
+(** Performs DSA, while emitting {!Dsa_graph_state} effects after each phase. *)
+let dsa_effectful (p : Program.t) : dsa_result =
   let sva_r =
     Trace_core.with_span ~__FILE__ ~__LINE__ "sva" @@ fun _ ->
     Sva.sva p |> IDMap.of_list
@@ -389,11 +394,12 @@ let dsa (p : Program.t) =
                   m "dsa constraint in %s= %s" (ID.show pid)
                     (Constraint.show Sva.SymAddrSetLattice.show x));
               x)
-          |> Iter.persistent
+          |> List.of_iter
         in
         (pid, (constraints, make_local_graph proc sva constraints)))
     |> IDMap.of_list
   in
+  Effect.perform (Dsa_graph_state (`Local, local_graphs));
   (* IDMap.iter *)
   (*   (fun k (_, g) -> *)
   (*     print_endline (ID.show k); *)
@@ -403,11 +409,34 @@ let dsa (p : Program.t) =
     Trace_core.with_span ~__FILE__ ~__LINE__ "bottom up phase" @@ fun _ ->
     bottom_up p local_graphs
   in
+  Effect.perform (Dsa_graph_state (`BU, bu_graphs));
   let td_graphs =
     Trace_core.with_span ~__FILE__ ~__LINE__ "top down phase" @@ fun _ ->
     top_down p bu_graphs
   in
+  Effect.perform (Dsa_graph_state (`TD, td_graphs));
   td_graphs
+
+(** Perform data structure analysis and return the graphs for each procedure. *)
+let dsa (p : Program.t) : dsa_result =
+  try dsa_effectful p
+  with effect Dsa_graph_state _, k -> Effect.Deep.continue k ()
+
+(** Perform DSA and record the intermediate DS graphs after each phase.
+
+    Intermediate graphs are {i cloned}. *)
+let dsa_with_phase_graphs (p : Program.t) :
+    dsa_result * (Dot.dsa_phase * DSGraph.t IDMap.t) list =
+  let all_graphs = Queue.create () in
+
+  let result =
+    try dsa_effectful p
+    with effect Dsa_graph_state (phase, dsa_result), k ->
+      let dsgraphs = dsa_result |> IDMap.map (snd %> DSGraph.clone) in
+      Queue.push (phase, dsgraphs) all_graphs;
+      Effect.Deep.continue k ()
+  in
+  (result, Iter.of_queue all_graphs |> List.of_iter)
 
 (** Perform data structure analysis and print the dsgraphs as dot graphs to
     stdout. *)
