@@ -47,10 +47,13 @@ let () =
         (* let result = Analysis.Dsa.dsa prog in *)
         (* let dsgraphs = IDMap.map snd result in *)
         (* print_endline @@ Analysis.Dsa.Dot.dot_string_of_many dsgraphs *)
-        let _, fprint_dots = Analysis.Dsa.dsa_with_phase_dots prog in
+        let _, phases = Analysis.Dsa.dsa_with_phase_graphs prog in
 
+        let module Dot_phases_dsgraph =
+          Graph.Graphviz.Dot ((val Analysis.Dsa.Dot.dot_graphs_of_phases phases))
+        in
         Format.pp_set_margin Format.stdout Format.pp_infinity;
-        fprint_dots Format.stdout ();
+        Dot_phases_dsgraph.fprint_graph Format.stdout ();
         Format.pp_print_flush Format.stdout ()
       end
   | _ -> invalid_arg "requires exactly one filename argument"

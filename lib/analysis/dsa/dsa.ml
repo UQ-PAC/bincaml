@@ -365,8 +365,7 @@ let top_down prog graphs =
 type dsa_result =
   (Sva.SymAddrSetLattice.t Constraint.t list * DSGraph.t) IDMap.t
 
-type dsa_phase = [ `Local | `BU | `TD ]
-type _ Effect.t += Dsa_graph_state : dsa_phase * dsa_result -> unit Effect.t
+type _ Effect.t += Dsa_graph_state : Dot.dsa_phase * dsa_result -> unit Effect.t
 
 (** Performs DSA, while emitting {!Dsa_graph_state} effects after each phase. *)
 let dsa_effectful (p : Program.t) : dsa_result =
@@ -423,42 +422,21 @@ let dsa (p : Program.t) : dsa_result =
   try dsa_effectful p
   with effect Dsa_graph_state _, k -> Effect.Deep.continue k ()
 
-(** Perform DSA and record the intermediate DOT graphs after each phase.
+(** Perform DSA and record the intermediate DS graphs after each phase.
 
-    The phase graphs are returned as a function which outputs the combined
-    graph. *)
-let dsa_with_phase_dots (p : Program.t) :
-    dsa_result * (Format.formatter -> unit -> unit) =
-  let show_phase = [%derive.show: [ `Local | `BU | `TD ]] in
+    Intermediate graphs are {i cloned}. *)
+let dsa_with_phase_graphs (p : Program.t) :
+    dsa_result * (Dot.dsa_phase * DSGraph.t IDMap.t) list =
   let all_graphs = Queue.create () in
 
   let result =
     try dsa_effectful p
-    with effect Dsa_graph_state (phase, dsgraphs), k ->
-      let dsgraphs =
-        IDMap.to_iter dsgraphs |> Iter.map (fun (k, (_, g)) -> (k, g))
-      in
-
-      let dot_graphs =
-        dsgraphs
-        |> Dot.dot_graphs_of_dsgraphs
-             ~parent:(Dot.make_dot_subgraph (show_phase phase))
-      in
-      Queue.push dot_graphs all_graphs;
-
+    with effect Dsa_graph_state (phase, dsa_result), k ->
+      let dsgraphs = dsa_result |> IDMap.map (snd %> DSGraph.clone) in
+      Queue.push (phase, dsgraphs) all_graphs;
       Effect.Deep.continue k ()
   in
-  ( result,
-    fun fmt () ->
-      let all_graphs =
-        all_graphs |> Iter.of_queue |> Iter.flat_map_l Fun.id |> Iter.to_list
-      in
-      let module Dsgraph_of_phases =
-        (val Bincaml_util.Graph_helpers.Dot_helpers.union_of_precomputed
-               all_graphs)
-      in
-      let module Dot_of_phases = Graph.Graphviz.Dot (Dsgraph_of_phases) in
-      Dot_of_phases.fprint_graph fmt () )
+  (result, Iter.of_queue all_graphs |> List.of_iter)
 
 (** Perform data structure analysis and print the dsgraphs as dot graphs to
     stdout. *)

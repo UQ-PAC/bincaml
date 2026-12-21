@@ -6,6 +6,11 @@ end
 open Bincaml_util.Common
 open Bincaml_util.Graph_helpers
 
+type dsa_phase = [ `Local | `BU | `TD ]
+
+let show_dsa_phase : dsa_phase -> string =
+  [%derive.show: [ `Local | `BU | `TD ]]
+
 (** {1 Ocamlgraph-compatible representation of DSGraph} *)
 
 module Dsgraph_ocamlgraph = struct
@@ -127,8 +132,8 @@ let make_dot_subgraph label =
   and sg_attributes = [ `Label label; `Fontsize 24 ] in
   { Graph.Graphviz.DotAttributes.sg_name; sg_attributes; sg_parent = None }
 
-let dot_graphs_of_dsgraphs ?parent (dsgraphs : (ID.t * DSGraph.t) Iter.t) =
-  dsgraphs
+let dot_graphs_of_dsgraphs ?parent (dsgraphs : DSGraph.t IDMap.t) =
+  IDMap.to_iter dsgraphs
   |> Iter.map (fun (pid, g) ->
       (pid, Dot_helpers.precompute (module Dsgraph_ocamlgraph_dot) g))
   |> Iter.map2 (fun pid ->
@@ -138,10 +143,16 @@ let dot_graphs_of_dsgraphs ?parent (dsgraphs : (ID.t * DSGraph.t) Iter.t) =
 
 (** Renders DOT for the {!DSGraph.t} of multiple procedures, labelling them with
     the procedure name. *)
-let dot_string_of_many (gs : DSGraph.t IDMap.t) =
+let dot_string_of_many_procs (gs : DSGraph.t IDMap.t) =
   let module Dsgraph_of_many =
-    (val dot_graphs_of_dsgraphs (IDMap.to_iter gs)
-         |> Dot_helpers.union_of_precomputed)
+    (val dot_graphs_of_dsgraphs gs |> Dot_helpers.union_of_precomputed)
   in
   let module Dot_dsgraph_of_many = Graph.Graphviz.Dot (Dsgraph_of_many) in
   string_of_fprint Dot_dsgraph_of_many.fprint_graph ()
+
+let dot_graphs_of_phases (phases : (dsa_phase * DSGraph.t IDMap.t) list) =
+  List.to_iter phases
+  |> Iter.map2 (fun phase ->
+      dot_graphs_of_dsgraphs ~parent:(make_dot_subgraph (show_dsa_phase phase)))
+  |> Iter.flat_map_l Fun.id |> Iter.to_list
+  |> Bincaml_util.Graph_helpers.Dot_helpers.union_of_precomputed
