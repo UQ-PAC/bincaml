@@ -197,7 +197,7 @@ module Domain = struct
           @@
           match addr with
           | Scalar -> (lhs, rhs)
-          | Addr { size } ->
+          | Addr { addr; size } ->
               ( lhs,
                 SymAddrSetLattice.singleton
                   (Loaded { var = lhs; proc_id = None })

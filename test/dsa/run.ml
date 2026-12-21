@@ -20,7 +20,7 @@ let () =
       ("-p", Arg.String append_keep_procs, "Procedure names to keep");
       ("-g", Arg.String add_graph_proc, "Select graph to dump");
       ("--il", Arg.Set dump_il, "Dump pre-DSA IL instead");
-      ("--all", Arg.Set dump_il, "Dump intermediate graphs for all phases");
+      ("--all", Arg.Set all_phases, "Dump intermediate graphs for all phases");
     ]
     anon_fun usage_msg;
 
