@@ -269,6 +269,11 @@ let union_of_precomputed (type v e)
 
 (** {2 Precompute a DOT graph} *)
 
+let const (type t v e)
+    (module DOT : DotSig' with type t = t and type v = v and type e = e) (g : t)
+    : (module DotSig' with type t = unit and type v = v and type e = e) =
+  contramap (fun () -> g) (module DOT)
+
 let precompute (type t) (module DOT : DotSig' with type t = t) (g : t) :
     (module DotSig' with type t = unit and type v = string and type e = int) =
   let verts =

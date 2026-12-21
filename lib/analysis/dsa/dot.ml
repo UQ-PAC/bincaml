@@ -135,7 +135,7 @@ let make_dot_subgraph label =
 let dot_graphs_of_dsgraphs ?parent (dsgraphs : DSGraph.t IDMap.t) =
   IDMap.to_iter dsgraphs
   |> Iter.map (fun (pid, g) ->
-      (pid, Dot_helpers.precompute (module Dsgraph_ocamlgraph_dot) g))
+      (pid, Dot_helpers.const (module Dsgraph_ocamlgraph_dot) g))
   |> Iter.map2 (fun pid ->
       Dot_helpers.make_subgraph_of ~parent:(make_dot_subgraph (ID.name pid)))
   |> Iter.map (Dot_helpers.make_subgraph_of ?parent)
