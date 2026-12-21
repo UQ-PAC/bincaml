@@ -4,12 +4,7 @@ let usage_msg = "dsa.exe <IL_FILE>"
 let input_files = ref []
 let keep_procs = ref [ "@main" ]
 let append_keep_procs x = keep_procs := x :: !keep_procs
-let graph_proc = ref None
-
-let add_graph_proc p =
-  graph_proc :=
-    Some (match !graph_proc with None -> [ p ] | Some old -> old @ [ p ])
-
+let graph_proc = ref "@main"
 let anon_fun filename = input_files := filename :: !input_files
 let dump_il = ref false
 
@@ -17,7 +12,7 @@ let () =
   Arg.parse
     [
       ("-p", Arg.String append_keep_procs, "Procedure names to keep");
-      ("-g", Arg.String add_graph_proc, "Select graph to dump");
+      ("-g", Arg.Set_string graph_proc, "Select graph to dump");
       ("--il", Arg.Set dump_il, "Dump pre-DSA IL instead");
     ]
     anon_fun usage_msg;
