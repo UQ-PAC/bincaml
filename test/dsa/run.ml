@@ -4,7 +4,12 @@ let usage_msg = "dsa.exe <IL_FILE>"
 let input_files = ref []
 let keep_procs = ref [ "@main" ]
 let append_keep_procs x = keep_procs := x :: !keep_procs
-let graph_proc = ref "@main"
+let graph_proc = ref None
+
+let add_graph_proc p =
+  graph_proc :=
+    Some (match !graph_proc with None -> [ p ] | Some old -> old @ [ p ])
+
 let anon_fun filename = input_files := filename :: !input_files
 let dump_il = ref false
 
@@ -12,7 +17,7 @@ let () =
   Arg.parse
     [
       ("-p", Arg.String append_keep_procs, "Procedure names to keep");
-      ("-g", Arg.Set_string graph_proc, "Select graph to dump");
+      ("-g", Arg.String add_graph_proc, "Select graph to dump");
       ("--il", Arg.Set dump_il, "Dump pre-DSA IL instead");
     ]
     anon_fun usage_msg;
@@ -48,6 +53,15 @@ let () =
         (* let dsgraphs = IDMap.map snd result in *)
         (* print_endline @@ Analysis.Dsa.Dot.dot_string_of_many dsgraphs *)
         let _, phases = Analysis.Dsa.dsa_with_phase_graphs prog in
+
+        let include_proc_id =
+          Option.map_or ~default:(fun _ -> true) (Fun.flip List.mem) !graph_proc
+        in
+        let phases =
+          List.map
+            (Pair.map_snd (IDMap.filter (ID.name %> include_proc_id %> Fun.const)))
+            phases
+        in
 
         let module Dot_phases_dsgraph =
           Graph.Graphviz.Dot ((val Analysis.Dsa.Dot.dot_graphs_of_phases phases))
