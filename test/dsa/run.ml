@@ -39,6 +39,7 @@ let () =
       in
       let prog = Bincaml.Passes.PassManager.(run_transform prog sparams) in
       let prog = Bincaml.Passes.PassManager.(run_transform prog sssa) in
+      let prog = Bincaml.Passes.PassManager.(run_transform prog simp) in
       (* let prog = Bincaml.Passes.PassManager.(run_transform prog simp) in *)
       if !dump_il then Lang.Program.pretty_to_chan stdout prog
       else begin
