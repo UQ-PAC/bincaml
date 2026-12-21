@@ -12,6 +12,7 @@ let add_graph_proc p =
 
 let anon_fun filename = input_files := filename :: !input_files
 let dump_il = ref false
+let all_phases = ref false
 
 let () =
   Arg.parse
@@ -19,6 +20,7 @@ let () =
       ("-p", Arg.String append_keep_procs, "Procedure names to keep");
       ("-g", Arg.String add_graph_proc, "Select graph to dump");
       ("--il", Arg.Set dump_il, "Dump pre-DSA IL instead");
+      ("--all", Arg.Set dump_il, "Dump intermediate graphs for all phases");
     ]
     anon_fun usage_msg;
 
@@ -59,7 +61,14 @@ let () =
         in
         let phases =
           List.map
-            (Pair.map_snd (IDMap.filter (ID.name %> include_proc_id %> Fun.const)))
+            (Pair.map_snd
+               (IDMap.filter (ID.name %> include_proc_id %> Fun.const)))
+            phases
+        in
+        let phases =
+          List.filter
+            (function
+              | `TD, _ -> true | _ when !all_phases -> true | _ -> false)
             phases
         in
 
