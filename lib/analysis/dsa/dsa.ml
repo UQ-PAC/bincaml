@@ -204,14 +204,9 @@ let bottom_up prog graphs =
   (* Perform an inline Tarjan's algorithm that dynamically grows the call graph when resolving indirect calls (currently unimplemented) *)
   let graphs = ref graphs in
   let stack = Stack.create () in
-  let entry = Program.entry_proc_exn prog in
-  let cur_id = ref 0 in
-  let get_id () =
-    let id = !cur_id in
-    cur_id := succ !cur_id;
-    id
-  in
-  let ids = Hashtbl.create 100 in
+  let get_id = Fix.Gensym.make () in
+  (* map of proc ID (as int) to SCC ID. membership in this table === visited *)
+  let scc_ids = Hashtbl.create 100 in
 
   let iter_calls f scc =
     IDSet.iter
@@ -234,12 +229,12 @@ let bottom_up prog graphs =
     let id = get_id () in
     let min_id = ref id in
     let proc_id = Procedure.id proc in
-    Hashtbl.add ids proc_id id;
+    Hashtbl.add scc_ids proc_id id;
     Stack.push proc_id stack;
 
     callees proc
     |> Iter.iter (fun callee_pid ->
-        match Hashtbl.get ids callee_pid with
+        match Hashtbl.get scc_ids callee_pid with
         | None ->
             let callee = Program.proc prog callee_pid in
             visit callee
@@ -252,7 +247,7 @@ let bottom_up prog graphs =
       let top = Stack.pop stack in
       assert (ID.equal proc_id top);
       (* Hopefully there aren't more than Int.max_int procedures in the call graph! *)
-      IDSet.iter (fun id -> Hashtbl.add ids id Int.max_int) !scc;
+      IDSet.iter (fun id -> Hashtbl.add scc_ids id Int.max_int) !scc;
       process_scc !scc)
   (* Propagate information across function calls both out and within the scc. *)
   and process_scc scc =
@@ -295,14 +290,24 @@ let bottom_up prog graphs =
     iter_calls
       (fun _ lhs args callee_id ->
         if IDSet.mem callee_id scc then
-          args @ lhs
-          |> List.iter (fun (a, f) -> resolve_arguments scc_graph a f))
+          Logs.debug (fun m ->
+              m "BU: %a"
+                (List.pp
+                   ~pp_sep:(Format.const_string "|||")
+                   (Pair.pp
+                      (Format.of_to_string Sva.SymAddrSetLattice.show)
+                      (Format.of_to_string Sva.SymAddrSetLattice.show)))
+                args);
+        args @ lhs |> List.iter (fun (a, f) -> resolve_arguments scc_graph a f))
       scc;
     (* TODO Indirect call stuff *)
     ()
   in
 
-  visit entry;
+  (* Start at entry, but make sure to visit all procedures. *)
+  Iter.cons (Program.entry_proc_exn prog) (Program.procs prog |> Iter.map snd)
+  |> Iter.filter (not % Hashtbl.mem scc_ids % Procedure.id)
+  |> Iter.iter visit;
 
   IDMap.iter
     (fun _ (_, (g : DSGraph.t)) ->
