@@ -154,6 +154,10 @@ let resolve_arguments graph actual formal =
   ignore
     (let open Option.Infix in
      let open DSGraph in
+     Logs.debug (fun m ->
+         m "BU: formal %s <--> actual %s"
+           (Sva.SymAddrSetLattice.show formal)
+           (Sva.SymAddrSetLattice.show actual));
      let* formal_cell = cell_of (symbolic_values formal) graph in
      let* actual_cell = cell_of (symbolic_values actual) graph in
      join actual_cell formal_cell;

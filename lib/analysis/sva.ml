@@ -14,6 +14,16 @@ open Common
 open Wrapped_intervals
 
 module SymBase = struct
+
+  type call_site = {
+    proc_id : ID.t;
+    site_id : ID.t;
+  }
+
+  (* let call_site_of_stmt : _ -> call_site = function *)
+  (*   | Stmt.Instr_Call { procid = proc_id; lhs }-> *)
+  (*     { proc_id } *)
+
   type t =
     (* Known *)
     | Stack of string
