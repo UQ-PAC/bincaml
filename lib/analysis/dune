@@ -15,7 +15,8 @@
   containers-data
   iter
   containers.pp
-  trace.core)
+  trace.core
+  bincaml.gtirb)
  (inline_tests)
  (preprocess
   (pps

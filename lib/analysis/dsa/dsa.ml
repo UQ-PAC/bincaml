@@ -255,6 +255,8 @@ let bottom_up prog graphs =
       process_scc !scc)
   (* Propagate information across function calls both out and within the scc. *)
   and process_scc scc =
+    Logs.debug (fun m -> m "BU scc: %a" (IDSet.pp ID.pp) scc);
+
     assert (not @@ IDSet.is_empty scc);
     (* Resolve all out-of-scc calls *)
     iter_calls
@@ -293,16 +295,17 @@ let bottom_up prog graphs =
     (* Resolve all in-scc calls *)
     iter_calls
       (fun _ lhs args callee_id ->
-        if IDSet.mem callee_id scc then
+        if IDSet.mem callee_id scc then (
           Logs.debug (fun m ->
-              m "BU: %a"
+              m "BU in-scc: %a"
                 (List.pp
                    ~pp_sep:(Format.const_string "|||")
                    (Pair.pp
                       (Format.of_to_string Sva.SymAddrSetLattice.show)
                       (Format.of_to_string Sva.SymAddrSetLattice.show)))
                 args);
-        args @ lhs |> List.iter (fun (a, f) -> resolve_arguments scc_graph a f))
+          args @ lhs
+          |> List.iter (fun (a, f) -> resolve_arguments scc_graph a f)))
       scc;
     (* TODO Indirect call stuff *)
     ()
@@ -382,12 +385,13 @@ let dsa_effectful (p : Program.t) : dsa_result =
     Trace_core.with_span ~__FILE__ ~__LINE__ "sva" @@ fun _ ->
     Sva.sva p |> IDMap.of_list
   in
-  let translate pid e =
-    Sva.(
-      Eval.EV.eval (flip StateAbstraction.read (IDMap.find pid sva_r)) e
-      |> SymAddrSetLattice.to_list |> snd
-      |> List.map (try_make_global p)
-      |> SymAddrSetLattice.of_list_bot)
+  let translate =
+    let try_make_global' = Sva.try_make_global p in
+    fun pid e ->
+      Sva.(
+        Eval.EV.eval (flip StateAbstraction.read (IDMap.find pid sva_r)) e
+        |> SymAddrSetLattice.to_list |> snd |> List.map try_make_global'
+        |> SymAddrSetLattice.of_list_bot)
   in
   let local_graphs =
     Trace_core.with_span ~__FILE__ ~__LINE__ "local phase" @@ fun _ ->
