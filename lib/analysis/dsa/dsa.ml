@@ -368,12 +368,13 @@ let dsa (p : Program.t) =
     Trace_core.with_span ~__FILE__ ~__LINE__ "sva" @@ fun _ ->
     Sva.sva p |> IDMap.of_list
   in
-  let translate pid e =
-    Sva.(
-      Eval.EV.eval (flip StateAbstraction.read (IDMap.find pid sva_r)) e
-      |> SymAddrSetLattice.to_list |> snd
-      |> List.map (try_make_global p)
-      |> SymAddrSetLattice.of_list_bot)
+  let translate =
+    let try_make_global' = Sva.try_make_global p in
+    fun pid e ->
+      Sva.(
+        Eval.EV.eval (flip StateAbstraction.read (IDMap.find pid sva_r)) e
+        |> SymAddrSetLattice.to_list |> snd |> List.map try_make_global'
+        |> SymAddrSetLattice.of_list_bot)
   in
   let local_graphs =
     Trace_core.with_span ~__FILE__ ~__LINE__ "local phase" @@ fun _ ->

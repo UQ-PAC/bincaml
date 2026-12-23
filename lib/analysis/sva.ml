@@ -256,29 +256,18 @@ module DFGAnalysis = Dataflow_graph.AnalysisFwd (Domain)
 (** Obtain an interval encoding the range of global addresses, loosely
     determined by the symbol table attributes. *)
 let global_range (prog : Program.t) =
-  StringMap.get ".initial_memory" (Program.attrib prog)
-  |> Iter.of_opt
-  |> Iter.flat_map_l (function
-    | `List sections -> sections
-    | _ ->
-        Logs.warn (fun m ->
-            m ".initial_memory attribute has non-list value, ignoring.");
-        [])
-  |> Iter.map (function
-    | `Assoc sec ->
-        let open Option.Infix in
-        let+ addr = Attrib.find_int_map ".address" sec
-        and+ size = Attrib.find_int_map ".size" sec in
-        WrappedIntervalsLattice.interval
-          (Bitvec.create ~size:64 addr)
-          (Bitvec.create ~size:64 (Z.add addr (Z.sub size Z.one)))
-    | _ -> None)
-  |> Iter.filter_map (function
-    | None ->
-        Logs.warn (fun m ->
-            m ".initial_memory list element has incorrect shape, ignoring.");
-        None
-    | x -> x)
+  let open Gtirb_frontend.Gtirb_attribs in
+  let { initial_memory } =
+    `Assoc (Program.attrib prog) |> gtirb_attribs_of_attrib_conv_exn
+  in
+  List.to_iter initial_memory
+  |> Iter.filter (fun { address } -> not (Int64.equal address Int64.zero))
+  |> Iter.map (function { name; size; address } ->
+      Printf.eprintf "%s %Ld\n" name address;
+      let size = Z.of_int64 size and addr = Z.of_int64 address in
+      WrappedIntervalsLattice.interval
+        (Bitvec.create ~size:64 addr)
+        (Bitvec.create ~size:64 (Z.add addr (Z.sub size Z.one))))
   |> Iter.fold WrappedIntervalsLattice.join WrappedIntervalsLattice.Bot
 
 let try_make_global (prog : Program.t) =
